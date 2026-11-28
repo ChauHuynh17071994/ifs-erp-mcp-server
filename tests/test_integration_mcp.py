@@ -1,0 +1,72 @@
+"""Drive the server through a real MCP client session (in-memory transport)."""
+
+import json
+
+import pytest
+from mcp.shared.memory import create_connected_server_and_client_session
+
+from ifs_erp_mcp.server import build_server
+
+EXPECTED_TOOLS = {
+    "search_customer_orders",
+    "get_inventory_level",
+    "list_open_purchase_orders",
+    "supplier_performance",
+}
+
+
+@pytest.fixture
+def server(demo_db, tmp_path):
+    return build_server(demo_db, tmp_path / "audit.jsonl")
+
+
+def _payload(result):
+    if result.structuredContent is not None:
+        return result.structuredContent
+    return json.loads(result.content[0].text)
+
+
+async def test_lists_read_only_tools(server):
+    async with create_connected_server_and_client_session(server) as client:
+        listed = (await client.list_tools()).tools
+    assert {t.name for t in listed} == EXPECTED_TOOLS
+    for tool in listed:
+        assert tool.annotations.readOnlyHint is True
+        assert tool.description
+
+
+async def test_call_tool_round_trip(server):
+    async with create_connected_server_and_client_session(server) as client:
+        result = await client.call_tool("get_inventory_level", {"part_no": "p-104", "site": "HEL1"})
+    assert not result.isError
+    data = _payload(result)
+    assert data["part_no"] == "P-104" and data["sites"][0]["qty_available"] == 7
+
+
+async def test_invalid_input_is_a_tool_error(server):
+    async with create_connected_server_and_client_session(server) as client:
+        result = await client.call_tool("search_customer_orders", {"status": "Shipped"})
+    assert result.isError
+    assert "Invalid input" in result.content[0].text
+
+
+async def test_pii_is_masked_over_the_wire(server):
+    async with create_connected_server_and_client_session(server) as client:
+        result = await client.call_tool("supplier_performance", {})
+    emails = [s["contact_email"] for s in _payload(result)["suppliers"]]
+    assert all("***@" in e for e in emails)
+
+
+async def test_schema_resource(server):
+    async with create_connected_server_and_client_session(server) as client:
+        uris = {str(r.uri) for r in (await client.list_resources()).resources}
+        text = (await client.read_resource("ifs://schema")).contents[0].text
+    assert {"ifs://schema", "ifs://schema/ddl"} <= uris
+    assert "supplier_performance" in text
+
+
+async def test_calls_are_audited(server, tmp_path):
+    async with create_connected_server_and_client_session(server) as client:
+        await client.call_tool("list_open_purchase_orders", {"overdue_only": True})
+    lines = (tmp_path / "audit.jsonl").read_text().splitlines()
+    assert len(lines) == 1 and json.loads(lines[0])["tool"] == "list_open_purchase_orders"
