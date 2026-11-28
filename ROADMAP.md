@@ -7,7 +7,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 - [x] pyproject, package layout, ruff + pytest config
 - [x] Demo dataset: SQLite schema mirroring IFS entities (customer orders, purchase orders, inventory parts, suppliers)
 - [x] Seed script with realistic fictional data
-- [ ] Data access layer with a read-only connection
+- [x] Data access layer with a read-only connection
 - [ ] MCP tool: search_customer_orders (filters: customer, status, date range)
 - [ ] MCP tool: get_inventory_level (part number, site)
 - [ ] MCP tool: list_open_purchase_orders (supplier, overdue flag)
