@@ -25,7 +25,7 @@ ifs-erp-mcp = "ifs_erp_mcp.server:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-ifs_erp_mcp = ["sql/*.sql"]
+ifs_erp_mcp = ["sql/*.sql", "sql/*.md"]
 
 [tool.ruff]
 line-length = 100

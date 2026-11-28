@@ -20,3 +20,12 @@ def table_names(conn: sqlite3.Connection) -> list[str]:
         "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
     ).fetchall()
     return [r[0] for r in rows]
+
+
+def schema_description() -> str:
+    """Human/LLM-readable description of the data model and which tool answers what."""
+    return (
+        resources.files("ifs_erp_mcp")
+        .joinpath("sql/schema_description.md")
+        .read_text(encoding="utf-8")
+    )

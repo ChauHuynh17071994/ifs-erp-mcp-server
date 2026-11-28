@@ -10,6 +10,7 @@ from mcp.types import ToolAnnotations
 
 from . import tools
 from .db import ReadOnlyDatabase
+from .schema import schema_description, schema_sql
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 
@@ -79,6 +80,16 @@ def build_server(db_path: str | Path | None = None) -> FastMCP:
         return tools.supplier_performance(
             db, supplier=supplier, date_from=date_from, date_to=date_to
         )
+
+    @mcp.resource("ifs://schema", mime_type="text/markdown")
+    def schema_overview() -> str:
+        """Data model overview: entities, status values and which tool answers what."""
+        return schema_description()
+
+    @mcp.resource("ifs://schema/ddl", mime_type="text/plain")
+    def schema_ddl() -> str:
+        """SQL DDL of the demo database."""
+        return schema_sql()
 
     return mcp
 
