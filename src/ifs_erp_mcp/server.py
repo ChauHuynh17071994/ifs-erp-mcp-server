@@ -7,7 +7,6 @@ tool), applies output guardrails and writes an audit log entry.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +16,7 @@ from pydantic import ValidationError
 
 from . import guardrails, tools
 from .audit import AuditLog, count_rows
-from .db import ReadOnlyDatabase
+from .connectors import Connector, create_connector
 from .schema import schema_description, schema_sql
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
@@ -28,14 +27,14 @@ class ToolError(ValueError):
 
 
 class ToolRunner:
-    def __init__(self, db: ReadOnlyDatabase, audit: AuditLog) -> None:
-        self.db = db
+    def __init__(self, connector: Connector, audit: AuditLog) -> None:
+        self.connector = connector
         self.audit = audit
 
-    def run(self, name: str, fn: Callable[..., dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
+    def run(self, name: str, **kwargs: Any) -> dict[str, Any]:
         start = time.perf_counter()
         try:
-            result = guardrails.apply(name, fn(self.db, **kwargs))
+            result = guardrails.apply(name, getattr(self.connector, name)(**kwargs))
         except ValidationError as exc:
             msg = "; ".join(
                 f"{'.'.join(map(str, e['loc'])) or 'input'}: {e['msg']}" for e in exc.errors()
@@ -53,9 +52,11 @@ class ToolRunner:
 
 
 def build_server(
-    db_path: str | Path | None = None, audit_path: str | Path | None = None
+    db_path: str | Path | None = None,
+    audit_path: str | Path | None = None,
+    connector: Connector | None = None,
 ) -> FastMCP:
-    runner = ToolRunner(ReadOnlyDatabase(db_path), AuditLog(audit_path))
+    runner = ToolRunner(connector or create_connector(db_path=db_path), AuditLog(audit_path))
     mcp = FastMCP("ifs-erp")
 
     @mcp.tool(annotations=READ_ONLY)
@@ -74,7 +75,6 @@ def build_server(
         """
         return runner.run(
             "search_customer_orders",
-            tools.search_customer_orders,
             customer=customer,
             status=status,
             date_from=date_from,
@@ -88,9 +88,7 @@ def build_server(
         (HEL1, TMP1, STO1). Returns on-hand, reserved and available quantity and whether
         available stock is below the safety stock.
         """
-        return runner.run(
-            "get_inventory_level", tools.get_inventory_level, part_no=part_no, site=site
-        )
+        return runner.run("get_inventory_level", part_no=part_no, site=site)
 
     @mcp.tool(annotations=READ_ONLY)
     def list_open_purchase_orders(
@@ -106,7 +104,6 @@ def build_server(
         """
         return runner.run(
             "list_open_purchase_orders",
-            tools.list_open_purchase_orders,
             supplier=supplier,
             overdue_only=overdue_only,
             as_of=as_of,
@@ -126,7 +123,6 @@ def build_server(
         """
         return runner.run(
             "supplier_performance",
-            tools.supplier_performance,
             supplier=supplier,
             date_from=date_from,
             date_to=date_to,

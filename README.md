@@ -44,7 +44,8 @@ Safety layers:
 flowchart LR
     C[Claude Desktop / MCP client] -- stdio --> S[FastMCP server]
     S --> R[ToolRunner]
-    R --> V[pydantic input models]
+    R --> K[Connector]
+    K --> V[pydantic input models]
     V --> T[tool functions]
     T --> D[(ReadOnlyDatabase<br/>SQLite mode=ro)]
     T --> G[guardrails<br/>row cap · column allowlist · PII mask]
@@ -56,6 +57,7 @@ flowchart LR
 ```
 src/ifs_erp_mcp/
   server.py      FastMCP tools/resources + ToolRunner (validation errors, guardrails, audit)
+  connectors.py  Connector interface + DemoConnector (IFS Cloud OData planned)
   tools.py       plain functions per tool, unit-testable without MCP
   models.py      pydantic input models
   guardrails.py  row cap, column allowlist, PII masking
@@ -67,7 +69,7 @@ src/ifs_erp_mcp/
 
 ## Results (measured)
 
-- 79 tests (unit, golden-value, and integration through a real MCP client session) pass
+- 82 tests (unit, golden-value, and integration through a real MCP client session) pass
   in about 0.6 s; CI runs them on Python 3.11 and 3.12 plus a stdio smoke test.
 - Demo database: 3 sites, 8 customers, 5 suppliers, 30 inventory parts, 60 customer orders
   (143 lines), 40 purchase orders. Known answers are pinned in `tests/test_golden.py`,
@@ -109,6 +111,7 @@ suppliers?"*
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `IFS_MCP_CONNECTOR` | `demo` | Data source connector |
 | `IFS_MCP_DB_PATH` | `data/demo.db` | SQLite database to serve |
 | `IFS_MCP_AUDIT_LOG` | `logs/audit.jsonl` | Audit log file |
 

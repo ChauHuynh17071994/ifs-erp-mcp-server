@@ -22,7 +22,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 - [x] README: architecture diagram, tool list, Claude Desktop config example
 
 ## v0.2 — real IFS connectivity
-- [ ] Connector interface: demo SQLite vs IFS Cloud OData REST API
+- [x] Connector interface: demo SQLite vs IFS Cloud OData REST API
 - [ ] IFS OData client with auth via env vars (no secrets in repo)
 - [ ] Mapping layer from IFS projections to tool outputs
 - [ ] Recorded-response tests for the OData client
