@@ -54,3 +54,37 @@ def search_customer_orders(
     rows = db.query(sql, [*params, limit + 1])
     truncated = len(rows) > limit
     return {"orders": rows[:limit], "count": min(len(rows), limit), "truncated": truncated}
+
+
+def get_inventory_level(
+    db: ReadOnlyDatabase,
+    *,
+    part_no: str,
+    site: str | None = None,
+) -> dict[str, Any]:
+    """Stock for one part per site: on hand, reserved, available and safety-stock status."""
+    params: list[Any] = [part_no]
+    site_clause = ""
+    if site:
+        site_clause = "AND ip.contract = ?"
+        params.append(site)
+    rows = db.query(
+        f"""
+        SELECT ip.part_no, ip.description, ip.contract AS site, ip.unit_meas,
+               COALESCE(SUM(s.qty_onhand), 0) AS qty_onhand,
+               COALESCE(SUM(s.qty_reserved), 0) AS qty_reserved,
+               COALESCE(SUM(s.qty_onhand - s.qty_reserved), 0) AS qty_available,
+               ip.safety_stock
+        FROM inventory_part ip
+        LEFT JOIN inventory_part_in_stock s
+               ON s.part_no = ip.part_no AND s.contract = ip.contract
+        WHERE ip.part_no = ? {site_clause}
+        GROUP BY ip.part_no, ip.contract
+        ORDER BY ip.contract
+        """,
+        params,
+    )
+    for r in rows:
+        r["below_safety_stock"] = r["qty_available"] < r["safety_stock"]
+    total = sum(r["qty_available"] for r in rows)
+    return {"part_no": part_no, "found": bool(rows), "sites": rows, "total_available": total}

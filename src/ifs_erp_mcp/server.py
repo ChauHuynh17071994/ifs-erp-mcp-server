@@ -41,6 +41,14 @@ def build_server(db_path: str | Path | None = None) -> FastMCP:
             limit=limit,
         )
 
+    @mcp.tool(annotations=READ_ONLY)
+    def get_inventory_level(part_no: str, site: str | None = None) -> dict[str, Any]:
+        """Get the inventory level of a part (e.g. P-101), per site or for one site
+        (HEL1, TMP1, STO1). Returns on-hand, reserved and available quantity and whether
+        available stock is below the safety stock.
+        """
+        return tools.get_inventory_level(db, part_no=part_no, site=site)
+
     return mcp
 
 
