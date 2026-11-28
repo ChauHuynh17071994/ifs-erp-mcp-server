@@ -14,7 +14,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 - [x] MCP tool: supplier_performance (on-time delivery rate)
 - [x] MCP resource: schema description for the LLM
 - [x] Input validation with pydantic models for every tool
-- [ ] Guardrails: row limits, allowed columns, PII masking
+- [x] Guardrails: row limits, allowed columns, PII masking
 - [ ] Audit log of every tool call (JSONL)
 - [ ] Unit tests per tool
 - [ ] Integration test driving the server through an MCP client session

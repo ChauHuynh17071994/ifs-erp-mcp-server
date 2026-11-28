@@ -181,7 +181,7 @@ def supplier_performance(
         params.append(date_to)
     rows = db.query(
         f"""
-        SELECT si.supplier_id, si.name AS supplier_name,
+        SELECT si.supplier_id, si.name AS supplier_name, si.contact_email,
                COUNT(*) AS received_lines,
                SUM(l.arrival_date <= l.planned_receipt_date) AS on_time_lines,
                ROUND(AVG(MAX(julianday(l.arrival_date) - julianday(l.planned_receipt_date), 0)),
