@@ -1,22 +1,61 @@
-"""FastMCP server exposing read-only IFS ERP tools over stdio."""
+"""FastMCP server exposing read-only IFS ERP tools over stdio.
+
+Every tool call goes through :meth:`ToolRunner.run`, which validates input (inside the
+tool), applies output guardrails and writes an audit log entry.
+"""
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
+from pydantic import ValidationError
 
 from . import guardrails, tools
+from .audit import AuditLog, count_rows
 from .db import ReadOnlyDatabase
 from .schema import schema_description, schema_sql
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 
 
-def build_server(db_path: str | Path | None = None) -> FastMCP:
-    db = ReadOnlyDatabase(db_path)
+class ToolError(ValueError):
+    """Error message safe to return to the model."""
+
+
+class ToolRunner:
+    def __init__(self, db: ReadOnlyDatabase, audit: AuditLog) -> None:
+        self.db = db
+        self.audit = audit
+
+    def run(self, name: str, fn: Callable[..., dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
+        start = time.perf_counter()
+        try:
+            result = guardrails.apply(name, fn(self.db, **kwargs))
+        except ValidationError as exc:
+            msg = "; ".join(
+                f"{'.'.join(map(str, e['loc'])) or 'input'}: {e['msg']}" for e in exc.errors()
+            )
+            self._log(name, kwargs, start, status="invalid_input", error=msg)
+            raise ToolError(f"Invalid input: {msg}") from exc
+        except Exception as exc:
+            self._log(name, kwargs, start, status="error", error=type(exc).__name__)
+            raise
+        self._log(name, kwargs, start, status="ok", rows=count_rows(result))
+        return result
+
+    def _log(self, name: str, kwargs: dict[str, Any], start: float, **fields: Any) -> None:
+        self.audit.record(name, kwargs, duration_ms=(time.perf_counter() - start) * 1000, **fields)
+
+
+def build_server(
+    db_path: str | Path | None = None, audit_path: str | Path | None = None
+) -> FastMCP:
+    runner = ToolRunner(ReadOnlyDatabase(db_path), AuditLog(audit_path))
     mcp = FastMCP("ifs-erp")
 
     @mcp.tool(annotations=READ_ONLY)
@@ -33,16 +72,14 @@ def build_server(db_path: str | Path | None = None) -> FastMCP:
         PartiallyDelivered, Delivered, Invoiced, Cancelled) and entry date range
         (ISO dates, inclusive). Returns order header data with total order value.
         """
-        return guardrails.apply(
+        return runner.run(
             "search_customer_orders",
-            tools.search_customer_orders(
-                db,
-                customer=customer,
-                status=status,
-                date_from=date_from,
-                date_to=date_to,
-                limit=limit,
-            ),
+            tools.search_customer_orders,
+            customer=customer,
+            status=status,
+            date_from=date_from,
+            date_to=date_to,
+            limit=limit,
         )
 
     @mcp.tool(annotations=READ_ONLY)
@@ -51,8 +88,8 @@ def build_server(db_path: str | Path | None = None) -> FastMCP:
         (HEL1, TMP1, STO1). Returns on-hand, reserved and available quantity and whether
         available stock is below the safety stock.
         """
-        return guardrails.apply(
-            "get_inventory_level", tools.get_inventory_level(db, part_no=part_no, site=site)
+        return runner.run(
+            "get_inventory_level", tools.get_inventory_level, part_no=part_no, site=site
         )
 
     @mcp.tool(annotations=READ_ONLY)
@@ -67,11 +104,13 @@ def build_server(db_path: str | Path | None = None) -> FastMCP:
         Filter by supplier id or (partial) name. With overdue_only=true only lines whose
         planned receipt date is before as_of (ISO date, default today) are returned.
         """
-        return guardrails.apply(
+        return runner.run(
             "list_open_purchase_orders",
-            tools.list_open_purchase_orders(
-                db, supplier=supplier, overdue_only=overdue_only, as_of=as_of, limit=limit
-            ),
+            tools.list_open_purchase_orders,
+            supplier=supplier,
+            overdue_only=overdue_only,
+            as_of=as_of,
+            limit=limit,
         )
 
     @mcp.tool(annotations=READ_ONLY)
@@ -85,9 +124,12 @@ def build_server(db_path: str | Path | None = None) -> FastMCP:
         Optionally filter by supplier id or (partial) name and by planned receipt date
         range (ISO dates). Also returns the average days late and a masked contact e-mail.
         """
-        return guardrails.apply(
+        return runner.run(
             "supplier_performance",
-            tools.supplier_performance(db, supplier=supplier, date_from=date_from, date_to=date_to),
+            tools.supplier_performance,
+            supplier=supplier,
+            date_from=date_from,
+            date_to=date_to,
         )
 
     @mcp.resource("ifs://schema", mime_type="text/markdown")
