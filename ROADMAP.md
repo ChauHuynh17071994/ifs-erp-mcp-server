@@ -16,7 +16,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 - [x] Input validation with pydantic models for every tool
 - [x] Guardrails: row limits, allowed columns, PII masking
 - [x] Audit log of every tool call (JSONL)
-- [ ] Unit tests per tool
+- [x] Unit tests per tool
 - [ ] Integration test driving the server through an MCP client session
 - [ ] CI: lint + tests
 - [ ] README: architecture diagram, tool list, Claude Desktop config example

@@ -1,0 +1,50 @@
+"""Golden-value tests: the seed is deterministic, so known answers must not drift.
+
+These are the numbers an agent should reproduce in the v0.3 evaluation scenarios.
+If a seed or query change moves them, update the scenarios together with these tests.
+"""
+
+import pytest
+
+from ifs_erp_mcp import tools
+from ifs_erp_mcp.db import ReadOnlyDatabase
+
+AS_OF = "2026-11-15"
+
+
+@pytest.fixture(scope="module")
+def db(demo_db):
+    with ReadOnlyDatabase(demo_db) as d:
+        yield d
+
+
+def test_invoiced_orders(db):
+    res = tools.search_customer_orders(db, status="Invoiced", limit=200)
+    assert res["count"] == 9
+    assert res["orders"][0]["order_no"] == "CO-00057"
+
+
+def test_orders_for_aurora_energy(db):
+    assert tools.search_customer_orders(db, customer="C1003", limit=200)["count"] == 5
+
+
+def test_gearbox_stock(db):
+    res = tools.get_inventory_level(db, part_no="P-104")
+    assert res["total_available"] == 29
+    assert {s["site"]: s["qty_available"] for s in res["sites"]} == {
+        "HEL1": 7,
+        "STO1": 13,
+        "TMP1": 9,
+    }
+
+
+def test_open_and_overdue_purchase_orders(db):
+    assert tools.list_open_purchase_orders(db, as_of=AS_OF, limit=200)["count"] == 7
+    overdue = tools.list_open_purchase_orders(db, as_of=AS_OF, overdue_only=True, limit=200)
+    assert overdue["count"] == 5
+    assert overdue["lines"][0]["order_no"] == "PO-00025"
+
+
+def test_supplier_ranking(db):
+    ranking = [s["supplier_id"] for s in tools.supplier_performance(db)["suppliers"]]
+    assert ranking == ["S2002", "S2004", "S2001", "S2005", "S2003"]
