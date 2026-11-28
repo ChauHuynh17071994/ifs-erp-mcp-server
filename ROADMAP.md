@@ -19,7 +19,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 - [x] Unit tests per tool
 - [x] Integration test driving the server through an MCP client session
 - [x] CI: lint + tests
-- [ ] README: architecture diagram, tool list, Claude Desktop config example
+- [x] README: architecture diagram, tool list, Claude Desktop config example
 
 ## v0.2 — real IFS connectivity
 - [ ] Connector interface: demo SQLite vs IFS Cloud OData REST API
