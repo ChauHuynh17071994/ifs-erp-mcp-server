@@ -65,6 +65,21 @@ def build_server(db_path: str | Path | None = None) -> FastMCP:
             db, supplier=supplier, overdue_only=overdue_only, as_of=as_of, limit=limit
         )
 
+    @mcp.tool(annotations=READ_ONLY)
+    def supplier_performance(
+        supplier: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+    ) -> dict[str, Any]:
+        """Rank suppliers by on-time delivery rate over received purchase order lines.
+
+        Optionally filter by supplier id or (partial) name and by planned receipt date
+        range (ISO dates). Also returns the average days late.
+        """
+        return tools.supplier_performance(
+            db, supplier=supplier, date_from=date_from, date_to=date_to
+        )
+
     return mcp
 
 

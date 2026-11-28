@@ -135,3 +135,48 @@ def list_open_purchase_orders(
     truncated = len(rows) > limit
     rows = rows[:limit]
     return {"as_of": ref, "lines": rows, "count": len(rows), "truncated": truncated}
+
+
+def supplier_performance(
+    db: ReadOnlyDatabase,
+    *,
+    supplier: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> dict[str, Any]:
+    """On-time delivery rate per supplier over received purchase order lines.
+
+    A line is on time when ``arrival_date <= planned_receipt_date``. The date range
+    filters on the planned receipt date.
+    """
+    where = ["l.arrival_date IS NOT NULL"]
+    params: list[Any] = []
+    if supplier:
+        where.append("(si.supplier_id = ? OR si.name LIKE ?)")
+        params += [supplier, f"%{supplier}%"]
+    if date_from:
+        where.append("l.planned_receipt_date >= ?")
+        params.append(date_from)
+    if date_to:
+        where.append("l.planned_receipt_date <= ?")
+        params.append(date_to)
+    rows = db.query(
+        f"""
+        SELECT si.supplier_id, si.name AS supplier_name,
+               COUNT(*) AS received_lines,
+               SUM(l.arrival_date <= l.planned_receipt_date) AS on_time_lines,
+               ROUND(AVG(MAX(julianday(l.arrival_date) - julianday(l.planned_receipt_date), 0)),
+                     2) AS avg_days_late
+        FROM purchase_order_line l
+        JOIN purchase_order po ON po.order_no = l.order_no
+        JOIN supplier_info si ON si.supplier_id = po.supplier_id
+        WHERE {" AND ".join(where)}
+        GROUP BY si.supplier_id
+        ORDER BY si.supplier_id
+        """,
+        params,
+    )
+    for r in rows:
+        r["on_time_rate"] = round(r["on_time_lines"] / r["received_lines"], 3)
+    rows.sort(key=lambda r: (-r["on_time_rate"], r["supplier_id"]))
+    return {"suppliers": rows, "count": len(rows)}
