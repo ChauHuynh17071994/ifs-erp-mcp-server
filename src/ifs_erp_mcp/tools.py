@@ -10,6 +10,12 @@ from datetime import date
 from typing import Any
 
 from .db import ReadOnlyDatabase
+from .models import (
+    InventoryLevelInput,
+    OpenPurchaseOrdersInput,
+    SearchCustomerOrdersInput,
+    SupplierPerformanceInput,
+)
 
 DEFAULT_LIMIT = 50
 
@@ -24,6 +30,11 @@ def search_customer_orders(
     limit: int = DEFAULT_LIMIT,
 ) -> dict[str, Any]:
     """Find customer orders filtered by customer (id or name), status and entry-date range."""
+    args = SearchCustomerOrdersInput(
+        customer=customer, status=status, date_from=date_from, date_to=date_to, limit=limit
+    )
+    customer, status, limit = args.customer, args.status, args.limit
+    date_from, date_to = args.date_from, args.date_to
     where: list[str] = []
     params: list[Any] = []
     if customer:
@@ -64,6 +75,8 @@ def get_inventory_level(
     site: str | None = None,
 ) -> dict[str, Any]:
     """Stock for one part per site: on hand, reserved, available and safety-stock status."""
+    args = InventoryLevelInput(part_no=part_no, site=site)
+    part_no, site = args.part_no, args.site
     params: list[Any] = [part_no]
     site_clause = ""
     if site:
@@ -104,6 +117,10 @@ def list_open_purchase_orders(
     limit: int = DEFAULT_LIMIT,
 ) -> dict[str, Any]:
     """Purchase order lines not yet received. Overdue = planned receipt date before ``as_of``."""
+    args = OpenPurchaseOrdersInput(
+        supplier=supplier, overdue_only=overdue_only, as_of=as_of, limit=limit
+    )
+    supplier, overdue_only, as_of, limit = args.supplier, args.overdue_only, args.as_of, args.limit
     ref = _as_of(as_of)
     where = ["l.arrival_date IS NULL", "po.objstate NOT IN ('Closed', 'Cancelled')"]
     params: list[Any] = [ref]
@@ -149,6 +166,8 @@ def supplier_performance(
     A line is on time when ``arrival_date <= planned_receipt_date``. The date range
     filters on the planned receipt date.
     """
+    args = SupplierPerformanceInput(supplier=supplier, date_from=date_from, date_to=date_to)
+    supplier, date_from, date_to = args.supplier, args.date_from, args.date_to
     where = ["l.arrival_date IS NOT NULL"]
     params: list[Any] = []
     if supplier:

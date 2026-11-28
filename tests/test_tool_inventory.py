@@ -28,5 +28,5 @@ def test_available_is_onhand_minus_reserved(db):
 
 
 def test_unknown_part(db):
-    res = get_inventory_level(db, part_no="NOPE")
-    assert res == {"part_no": "NOPE", "found": False, "sites": [], "total_available": 0}
+    res = get_inventory_level(db, part_no="X-999")
+    assert res == {"part_no": "X-999", "found": False, "sites": [], "total_available": 0}
