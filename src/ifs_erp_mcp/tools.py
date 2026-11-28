@@ -6,6 +6,7 @@ without an MCP session. ``server.py`` registers them with FastMCP.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from .db import ReadOnlyDatabase
@@ -88,3 +89,49 @@ def get_inventory_level(
         r["below_safety_stock"] = r["qty_available"] < r["safety_stock"]
     total = sum(r["qty_available"] for r in rows)
     return {"part_no": part_no, "found": bool(rows), "sites": rows, "total_available": total}
+
+
+def _as_of(as_of: str | None) -> str:
+    return as_of or date.today().isoformat()
+
+
+def list_open_purchase_orders(
+    db: ReadOnlyDatabase,
+    *,
+    supplier: str | None = None,
+    overdue_only: bool = False,
+    as_of: str | None = None,
+    limit: int = DEFAULT_LIMIT,
+) -> dict[str, Any]:
+    """Purchase order lines not yet received. Overdue = planned receipt date before ``as_of``."""
+    ref = _as_of(as_of)
+    where = ["l.arrival_date IS NULL", "po.objstate NOT IN ('Closed', 'Cancelled')"]
+    params: list[Any] = [ref]
+    if supplier:
+        where.append("(po.supplier_id = ? OR si.name LIKE ?)")
+        params += [supplier, f"%{supplier}%"]
+    if overdue_only:
+        where.append("l.planned_receipt_date < ?")
+        params.append(ref)
+    rows = db.query(
+        f"""
+        SELECT po.order_no, l.line_no, po.supplier_id, si.name AS supplier_name,
+               po.contract AS site, po.objstate AS status, l.part_no, l.buy_qty_due,
+               l.planned_receipt_date,
+               CAST(julianday(?) - julianday(l.planned_receipt_date) AS INTEGER)
+                   AS days_overdue
+        FROM purchase_order po
+        JOIN purchase_order_line l ON l.order_no = po.order_no
+        JOIN supplier_info si ON si.supplier_id = po.supplier_id
+        WHERE {" AND ".join(where)}
+        ORDER BY l.planned_receipt_date, po.order_no
+        LIMIT ?
+        """,
+        [*params, limit + 1],
+    )
+    for r in rows:
+        r["overdue"] = r["days_overdue"] > 0
+        r["days_overdue"] = max(r["days_overdue"], 0)
+    truncated = len(rows) > limit
+    rows = rows[:limit]
+    return {"as_of": ref, "lines": rows, "count": len(rows), "truncated": truncated}

@@ -49,6 +49,22 @@ def build_server(db_path: str | Path | None = None) -> FastMCP:
         """
         return tools.get_inventory_level(db, part_no=part_no, site=site)
 
+    @mcp.tool(annotations=READ_ONLY)
+    def list_open_purchase_orders(
+        supplier: str | None = None,
+        overdue_only: bool = False,
+        as_of: str | None = None,
+        limit: int = tools.DEFAULT_LIMIT,
+    ) -> dict[str, Any]:
+        """List purchase order lines that have not been received yet.
+
+        Filter by supplier id or (partial) name. With overdue_only=true only lines whose
+        planned receipt date is before as_of (ISO date, default today) are returned.
+        """
+        return tools.list_open_purchase_orders(
+            db, supplier=supplier, overdue_only=overdue_only, as_of=as_of, limit=limit
+        )
+
     return mcp
 
 

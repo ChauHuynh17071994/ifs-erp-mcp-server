@@ -10,7 +10,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 - [x] Data access layer with a read-only connection
 - [x] MCP tool: search_customer_orders (filters: customer, status, date range)
 - [x] MCP tool: get_inventory_level (part number, site)
-- [ ] MCP tool: list_open_purchase_orders (supplier, overdue flag)
+- [x] MCP tool: list_open_purchase_orders (supplier, overdue flag)
 - [ ] MCP tool: supplier_performance (on-time delivery rate)
 - [ ] MCP resource: schema description for the LLM
 - [ ] Input validation with pydantic models for every tool
