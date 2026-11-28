@@ -1,0 +1,52 @@
+"""FastMCP server exposing read-only IFS ERP tools over stdio."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
+
+from . import tools
+from .db import ReadOnlyDatabase
+
+READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
+
+
+def build_server(db_path: str | Path | None = None) -> FastMCP:
+    db = ReadOnlyDatabase(db_path)
+    mcp = FastMCP("ifs-erp")
+
+    @mcp.tool(annotations=READ_ONLY)
+    def search_customer_orders(
+        customer: str | None = None,
+        status: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        limit: int = tools.DEFAULT_LIMIT,
+    ) -> dict[str, Any]:
+        """Search IFS customer orders.
+
+        Filter by customer id or (partial) name, status (Planned, Released, Reserved,
+        PartiallyDelivered, Delivered, Invoiced, Cancelled) and entry date range
+        (ISO dates, inclusive). Returns order header data with total order value.
+        """
+        return tools.search_customer_orders(
+            db,
+            customer=customer,
+            status=status,
+            date_from=date_from,
+            date_to=date_to,
+            limit=limit,
+        )
+
+    return mcp
+
+
+def main() -> None:
+    build_server().run()
+
+
+if __name__ == "__main__":
+    main()
