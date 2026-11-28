@@ -5,7 +5,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 ## v0.1 — server with demo data
 - [x] Repository setup, license, roadmap
 - [x] pyproject, package layout, ruff + pytest config
-- [ ] Demo dataset: SQLite schema mirroring IFS entities (customer orders, purchase orders, inventory parts, suppliers)
+- [x] Demo dataset: SQLite schema mirroring IFS entities (customer orders, purchase orders, inventory parts, suppliers)
 - [ ] Seed script with realistic fictional data
 - [ ] Data access layer with a read-only connection
 - [ ] MCP tool: search_customer_orders (filters: customer, status, date range)
