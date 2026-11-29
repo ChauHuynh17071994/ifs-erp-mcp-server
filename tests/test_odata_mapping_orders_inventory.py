@@ -38,7 +38,9 @@ LINES = [
 def test_customer_orders_maps_fields_and_sums_lines():
     handler, seen = router({"CustomerOrderSet": ORDERS, "CustomerOrderLineSet": LINES})
     client, _ = make_client(handler)
-    out = mapping.search_customer_orders(client, customer="Nordic", status="Released")
+    out = mapping.search_customer_orders(
+        client, customer="Nordic", status="Released", date_from="2026-03-01"
+    )
     assert out["count"] == 2 and not out["truncated"]
     first, second = out["orders"]
     assert first == {
@@ -56,6 +58,7 @@ def test_customer_orders_maps_fields_and_sums_lines():
     f = seen[0].url.params["$filter"]
     assert "(CustomerNo eq 'Nordic' or contains(CustomerName,'Nordic'))" in f
     assert "Objstate eq 'Released'" in f
+    assert "DateEntered ge 2026-03-01" in f
     assert seen[1].url.params["$filter"] == "(OrderNo eq 'CO-1002' or OrderNo eq 'CO-1001')"
 
 

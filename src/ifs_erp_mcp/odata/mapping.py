@@ -10,9 +10,15 @@ as the demo tools, so both connectors reject exactly the same arguments.
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import date
 from typing import Any
 
-from ..models import InventoryLevelInput, SearchCustomerOrdersInput
+from ..models import (
+    InventoryLevelInput,
+    OpenPurchaseOrdersInput,
+    SearchCustomerOrdersInput,
+    SupplierPerformanceInput,
+)
 from .client import ODataClient
 from .query import Query, contains_clause, eq, order
 
@@ -28,6 +34,11 @@ PROJECTIONS: dict[str, tuple[str, str]] = {
 def iso_date(value: str | None) -> str | None:
     """IFS returns ``Edm.Date`` as ``2026-03-01`` and timestamps as ``2026-03-01T...``."""
     return value[:10] if value else None
+
+
+def _d(value: str) -> date:
+    """Validated ISO string -> ``date`` so it is sent as an unquoted Edm.Date literal."""
+    return date.fromisoformat(value)
 
 
 def _get(client: ODataClient, entity: str, query: Query, max_rows: int | None = None):
@@ -50,9 +61,9 @@ def search_customer_orders(client: ODataClient, **kwargs: Any) -> dict[str, Any]
     if args.status:
         q.where("Objstate", "eq", args.status)
     if args.date_from:
-        q.where("DateEntered", "ge", args.date_from)
+        q.where("DateEntered", "ge", _d(args.date_from))
     if args.date_to:
-        q.where("DateEntered", "le", args.date_to)
+        q.where("DateEntered", "le", _d(args.date_to))
     page = _get(client, "customer_order", q, max_rows=args.limit + 1)
     headers = page.rows[: args.limit]
     truncated = page.truncated or len(page.rows) > args.limit
@@ -119,3 +130,96 @@ def get_inventory_level(client: ODataClient, **kwargs: Any) -> dict[str, Any]:
         "sites": sites,
         "total_available": sum(s["qty_available"] for s in sites),
     }
+
+
+_PO_LINE_FIELDS = [
+    "OrderNo", "LineNo", "VendorNo", "VendorName", "Contract", "Objstate", "PartNo",
+    "BuyQtyDue", "PlannedReceiptDate", "ArrivalDate",
+]  # fmt: skip
+
+
+def _supplier_filter(q: Query, supplier: str | None) -> None:
+    if supplier:
+        q.either(eq("VendorNo", supplier), contains_clause("VendorName", supplier))
+
+
+def _days(later: str, earlier: str) -> int:
+    return (date.fromisoformat(later) - date.fromisoformat(earlier)).days
+
+
+def list_open_purchase_orders(client: ODataClient, **kwargs: Any) -> dict[str, Any]:
+    args = OpenPurchaseOrdersInput(**kwargs)
+    ref = args.as_of or date.today().isoformat()
+    q = Query(
+        select=_PO_LINE_FIELDS,
+        orderby=[order("PlannedReceiptDate"), order("OrderNo")],
+        top=args.limit + 1,
+    )
+    q.where("ArrivalDate", "eq", None)
+    q.where("Objstate", "ne", "Closed").where("Objstate", "ne", "Cancelled")
+    _supplier_filter(q, args.supplier)
+    if args.overdue_only:
+        q.where("PlannedReceiptDate", "lt", _d(ref))
+    page = _get(client, "purchase_order_line", q, max_rows=args.limit + 1)
+    lines = []
+    for r in page.rows[: args.limit]:
+        planned = iso_date(r["PlannedReceiptDate"])
+        late = max(_days(ref, planned), 0)
+        lines.append(
+            {
+                "order_no": r["OrderNo"],
+                "line_no": int(r["LineNo"]),
+                "supplier_id": r["VendorNo"],
+                "supplier_name": r.get("VendorName"),
+                "site": r["Contract"],
+                "status": r["Objstate"],
+                "part_no": r["PartNo"],
+                "buy_qty_due": r["BuyQtyDue"],
+                "planned_receipt_date": planned,
+                "days_overdue": late,
+                "overdue": late > 0,
+            }
+        )
+    truncated = page.truncated or len(page.rows) > args.limit
+    return {"as_of": ref, "lines": lines, "count": len(lines), "truncated": truncated}
+
+
+def supplier_performance(client: ODataClient, **kwargs: Any) -> dict[str, Any]:
+    """On-time rate computed client-side from received PO lines (same rule as the demo)."""
+    args = SupplierPerformanceInput(**kwargs)
+    q = Query(select=["VendorNo", "VendorName", "PlannedReceiptDate", "ArrivalDate"])
+    q.where("ArrivalDate", "ne", None)
+    _supplier_filter(q, args.supplier)
+    if args.date_from:
+        q.where("PlannedReceiptDate", "ge", _d(args.date_from))
+    if args.date_to:
+        q.where("PlannedReceiptDate", "le", _d(args.date_to))
+    page = _get(client, "purchase_order_line", q)
+
+    stats: dict[str, dict[str, Any]] = {}
+    for r in page.rows:
+        s = stats.setdefault(
+            r["VendorNo"],
+            {"name": r.get("VendorName"), "lines": 0, "on_time": 0, "late_days": 0},
+        )
+        late = _days(iso_date(r["ArrivalDate"]), iso_date(r["PlannedReceiptDate"]))
+        s["lines"] += 1
+        s["on_time"] += late <= 0
+        s["late_days"] += max(late, 0)
+    suppliers = [
+        {
+            "supplier_id": vid,
+            "supplier_name": s["name"],
+            "contact_email": None,  # not on PurchaseOrderLineSet
+            "received_lines": s["lines"],
+            "on_time_lines": s["on_time"],
+            "avg_days_late": round(s["late_days"] / s["lines"], 2),
+            "on_time_rate": round(s["on_time"] / s["lines"], 3),
+        }
+        for vid, s in stats.items()
+    ]
+    suppliers.sort(key=lambda r: (-r["on_time_rate"], r["supplier_id"]))
+    out: dict[str, Any] = {"suppliers": suppliers, "count": len(suppliers)}
+    if page.truncated:
+        out["truncated"] = True  # rate is based on a capped sample
+    return out
