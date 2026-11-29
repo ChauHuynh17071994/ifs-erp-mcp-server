@@ -89,8 +89,8 @@ src/ifs_erp_mcp/
 
 ## Results (measured)
 
-- 151 tests (unit, golden-value, OData mock/replay, and integration through a real MCP
-  client session) pass in about 0.7 s, fully offline; CI runs them on Python 3.11 and
+- 174 tests (unit, golden-value, OData mock/replay, eval harness, and integration through
+  a real MCP client session) pass in about 0.9 s, fully offline; CI runs them on Python 3.11 and
   3.12 plus a stdio smoke test.
 - Demo database: 3 sites, 8 customers, 5 suppliers, 30 inventory parts, 60 customer orders
   (143 lines), 40 purchase orders. Known answers are pinned in `tests/test_golden.py`,
@@ -99,8 +99,11 @@ src/ifs_erp_mcp/
   (see `tests/fixtures/odata/README.md`); it has not yet been run against a live IFS
   Cloud instance, and projection/field names in `odata/mapping.py` may need adjusting to
   your instance's `$metadata`.
-- Agent-level evaluation (tool selection and answer accuracy with Claude) is planned for
-  v0.3; no agent numbers are reported until they are measured.
+- Eval harness: 14 business-question scenarios (`evals/scenarios.json`) scored on tool
+  recall/precision, argument match and answer-fact recall. CI runs it with an offline
+  keyword-based baseline (`python -m ifs_erp_mcp.evaluate`), which passes 14/14; that
+  baseline was written against these scenarios, so it only proves the pipeline works.
+  Claude agent numbers will be added once measured with an API key.
 
 ## Quickstart
 
