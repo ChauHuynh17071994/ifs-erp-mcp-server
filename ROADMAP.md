@@ -28,10 +28,10 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
   - [x] OAuth2 client-credentials token provider with caching
   - [x] OData query builder ($filter, $select, $orderby, $top) with safe literal escaping
   - [x] HTTP client with server-driven paging (@odata.nextLink) and a row cap
-- [ ] Mapping layer from IFS projections to tool outputs
+- [x] Mapping layer from IFS projections to tool outputs
   - [x] Customer orders and inventory
   - [x] Purchase orders and supplier performance
-  - [ ] IfsODataConnector registered as `IFS_MCP_CONNECTOR=ifs`
+  - [x] IfsODataConnector registered as `IFS_MCP_CONNECTOR=ifs`
 - [ ] Recorded-response tests for the OData client
 - [ ] Rate limiting and retries
   - [ ] Retries with exponential backoff on 429/5xx, honouring Retry-After

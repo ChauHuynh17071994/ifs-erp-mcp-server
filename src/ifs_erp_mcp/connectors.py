@@ -1,8 +1,9 @@
 """Data source connectors.
 
 The MCP tools talk to a :class:`Connector`, not to a database. ``DemoConnector`` serves
-the bundled SQLite demo data; an IFS Cloud OData connector implements the same interface
-(v0.2). Select one with ``IFS_MCP_CONNECTOR`` (``demo`` by default).
+the bundled SQLite demo data; :class:`IfsODataConnector` talks to IFS Cloud projections
+over OData with credentials from ``IFS_*`` environment variables. Select one with
+``IFS_MCP_CONNECTOR`` (``demo`` by default, or ``ifs``).
 """
 
 from __future__ import annotations
@@ -13,6 +14,9 @@ from typing import Any, Protocol, runtime_checkable
 
 from . import tools
 from .db import ReadOnlyDatabase
+from .odata import mapping
+from .odata.client import ODataClient
+from .odata.settings import IfsSettings
 
 CONNECTOR_ENV = "IFS_MCP_CONNECTOR"
 
@@ -56,8 +60,38 @@ class DemoConnector:
         self.db.close()
 
 
+class IfsODataConnector:
+    """IFS Cloud over OData REST; read-only GETs, same outputs as the demo connector."""
+
+    name = "ifs"
+
+    def __init__(self, client: ODataClient) -> None:
+        self.client = client
+
+    @classmethod
+    def from_env(cls) -> IfsODataConnector:
+        return cls(ODataClient(IfsSettings.from_env()))
+
+    def search_customer_orders(self, **kwargs: Any) -> dict[str, Any]:
+        return mapping.search_customer_orders(self.client, **kwargs)
+
+    def get_inventory_level(self, **kwargs: Any) -> dict[str, Any]:
+        return mapping.get_inventory_level(self.client, **kwargs)
+
+    def list_open_purchase_orders(self, **kwargs: Any) -> dict[str, Any]:
+        return mapping.list_open_purchase_orders(self.client, **kwargs)
+
+    def supplier_performance(self, **kwargs: Any) -> dict[str, Any]:
+        return mapping.supplier_performance(self.client, **kwargs)
+
+    def close(self) -> None:
+        self.client.close()
+
+
 def create_connector(kind: str | None = None, *, db_path: str | Path | None = None) -> Connector:
     kind = (kind or os.environ.get(CONNECTOR_ENV, "demo")).lower()
     if kind == "demo":
         return DemoConnector(db_path)
-    raise ValueError(f"unknown connector {kind!r}; available: demo")
+    if kind == "ifs":
+        return IfsODataConnector.from_env()
+    raise ValueError(f"unknown connector {kind!r}; available: demo, ifs")

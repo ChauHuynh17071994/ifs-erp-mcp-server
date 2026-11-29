@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from . import guardrails, tools
 from .audit import AuditLog, count_rows
 from .connectors import Connector, create_connector
+from .odata.client import ODataError
 from .schema import schema_description, schema_sql
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
@@ -41,6 +42,9 @@ class ToolRunner:
             )
             self._log(name, kwargs, start, status="invalid_input", error=msg)
             raise ToolError(f"Invalid input: {msg}") from exc
+        except ODataError as exc:
+            self._log(name, kwargs, start, status="upstream_error", error=str(exc))
+            raise ToolError(str(exc)) from exc
         except Exception as exc:
             self._log(name, kwargs, start, status="error", error=type(exc).__name__)
             raise
