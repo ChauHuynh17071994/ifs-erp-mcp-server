@@ -26,7 +26,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 - [ ] IFS OData client with auth via env vars (no secrets in repo)
   - [x] Settings loaded from env vars, secret never printed
   - [x] OAuth2 client-credentials token provider with caching
-  - [ ] OData query builder ($filter, $select, $orderby, $top) with safe literal escaping
+  - [x] OData query builder ($filter, $select, $orderby, $top) with safe literal escaping
   - [ ] HTTP client with server-driven paging (@odata.nextLink) and a row cap
 - [ ] Mapping layer from IFS projections to tool outputs
   - [ ] Customer orders and inventory
