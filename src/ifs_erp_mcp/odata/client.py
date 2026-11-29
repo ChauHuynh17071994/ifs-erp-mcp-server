@@ -2,11 +2,15 @@
 
 * Bearer token from :class:`TokenProvider`; on a 401 the token is refreshed once.
 * Follows server-driven paging (``@odata.nextLink``) until ``max_rows`` is reached.
+* Retries 429/502/503/504 and transport errors with exponential backoff, honouring a
+  ``Retry-After`` header (capped), so a busy IFS instance is not hammered.
 * Only GET requests are ever issued.
 """
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,6 +29,24 @@ class ODataError(RuntimeError):
         self.status = status
 
 
+RETRY_STATUS = frozenset({429, 502, 503, 504})
+
+
+@dataclass(frozen=True)
+class RetryPolicy:
+    max_retries: int = 3
+    backoff_s: float = 0.5
+    max_wait_s: float = 30.0
+
+    def wait(self, attempt: int, retry_after: str | None) -> float:
+        if retry_after is not None:
+            try:
+                return min(max(float(retry_after), 0.0), self.max_wait_s)
+            except ValueError:
+                pass  # HTTP-date form: fall back to exponential backoff
+        return min(self.backoff_s * 2**attempt, self.max_wait_s)
+
+
 @dataclass
 class Page:
     rows: list[dict[str, Any]]
@@ -37,10 +59,15 @@ class ODataClient:
         settings: IfsSettings,
         http: httpx.Client | None = None,
         tokens: TokenProvider | None = None,
+        retry: RetryPolicy | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.settings = settings
         self.http = http or httpx.Client(timeout=settings.timeout_s)
         self.tokens = tokens or TokenProvider(settings, self.http)
+        self.retry = retry or RetryPolicy()
+        self._sleep = sleep
+        self.retries = 0  # total retries performed, for tests and diagnostics
 
     def get(self, service: str, entity_set: str, query: Query, max_rows: int | None = None) -> Page:
         cap = min(max_rows or self.settings.max_rows, self.settings.max_rows)
@@ -69,6 +96,23 @@ class ODataClient:
             raise ODataError(resp.status_code, "IFS OData response is not JSON") from None
 
     def _send(self, url: str, params: dict[str, str] | None) -> httpx.Response:
+        attempt = 0
+        while True:
+            try:
+                resp = self._send_once(url, params)
+            except ODataError:
+                if attempt >= self.retry.max_retries:
+                    raise
+                wait = self.retry.wait(attempt, None)
+            else:
+                if resp.status_code not in RETRY_STATUS or attempt >= self.retry.max_retries:
+                    return resp
+                wait = self.retry.wait(attempt, resp.headers.get("Retry-After"))
+            attempt += 1
+            self.retries += 1
+            self._sleep(wait)
+
+    def _send_once(self, url: str, params: dict[str, str] | None) -> httpx.Response:
         headers = {
             "Authorization": f"Bearer {self.tokens.token()}",
             "Accept": "application/json",

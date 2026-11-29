@@ -28,4 +28,5 @@ class StaticTokens:
 def make_client(handler, settings: IfsSettings = SETTINGS) -> tuple[ODataClient, StaticTokens]:
     tokens = StaticTokens()
     http = httpx.Client(transport=httpx.MockTransport(handler))
-    return ODataClient(settings, http=http, tokens=tokens), tokens
+    client = ODataClient(settings, http=http, tokens=tokens, sleep=lambda _s: None)
+    return client, tokens
