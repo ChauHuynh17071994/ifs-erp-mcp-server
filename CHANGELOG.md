@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.2.0 - 2026-11-29
+
+IFS Cloud connectivity.
+
+- `IfsODataConnector` (`IFS_MCP_CONNECTOR=ifs`) serving the same four tools from IFS Cloud
+  OData projections, with the same input validation, guardrails and audit log.
+- Settings from `IFS_*` env vars; client secret held as `SecretStr`; `https://` enforced.
+- OAuth2 client-credentials token provider with expiry-aware caching and 401 refresh.
+- OData query builder with literal escaping and field-name validation.
+- HTTP client with `@odata.nextLink` paging and a row cap.
+- Retries on 429/502/503/504 and transport errors (exponential backoff, `Retry-After`).
+- Token-bucket rate limiter (`IFS_RATE_PER_S`, `IFS_BURST`).
+- Record/replay cassette transports; recorder never writes tokens or credentials.
+- Upstream failures returned as safe tool errors, audited as `upstream_error`.
+
+## 0.1.0 - 2026-11-28
+
+Demo server: four read-only tools over a seeded SQLite database, schema resources,
+pydantic validation, output guardrails (row cap, column allowlist, PII masking), JSONL
+audit log, MCP integration test and CI.

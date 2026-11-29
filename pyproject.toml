@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ifs-erp-mcp-server"
-version = "0.1.0.dev0"
+version = "0.2.0"
 description = "MCP server exposing safe, read-only IFS ERP tools (demo SQLite or IFS Cloud OData) to LLM agents"
 readme = "README.md"
 license = { text = "MIT" }
