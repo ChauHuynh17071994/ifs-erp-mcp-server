@@ -1,0 +1,93 @@
+{
+  "as_of": "2026-11-15",
+  "notes": "Business questions over the seeded demo database. expected_calls lists the tool calls a good agent makes; args are a subset that must match. answer_facts must all appear in the final answer (case-insensitive). Values are pinned by tests/test_golden.py and tests/test_scenarios.py.",
+  "scenarios": [
+    {
+      "id": "inv-gearbox-total",
+      "question": "How many Gearbox GB-12 (part P-104) units do we have available across all sites?",
+      "expected_calls": [{"tool": "get_inventory_level", "args": {"part_no": "P-104"}}],
+      "answer_facts": ["29"]
+    },
+    {
+      "id": "inv-gearbox-helsinki",
+      "question": "How many P-104 gearboxes are available in Helsinki (site HEL1)?",
+      "expected_calls": [{"tool": "get_inventory_level", "args": {"part_no": "P-104", "site": "HEL1"}}],
+      "answer_facts": ["7"]
+    },
+    {
+      "id": "inv-bearing-below-safety",
+      "question": "Is ball bearing P-101 below safety stock anywhere? Which site?",
+      "expected_calls": [{"tool": "get_inventory_level", "args": {"part_no": "P-101"}}],
+      "answer_facts": ["TMP1", "113"]
+    },
+    {
+      "id": "co-invoiced-count",
+      "question": "How many customer orders are in status Invoiced?",
+      "expected_calls": [{"tool": "search_customer_orders", "args": {"status": "Invoiced"}}],
+      "answer_facts": ["9"]
+    },
+    {
+      "id": "co-released-count",
+      "question": "How many customer orders are currently Released?",
+      "expected_calls": [{"tool": "search_customer_orders", "args": {"status": "Released"}}],
+      "answer_facts": ["8"]
+    },
+    {
+      "id": "co-aurora-count",
+      "question": "How many orders has Aurora Energy placed with us?",
+      "expected_calls": [{"tool": "search_customer_orders", "args": {"customer": "Aurora"}}],
+      "answer_facts": ["5"]
+    },
+    {
+      "id": "co-aurora-latest",
+      "question": "What is the latest order from Aurora Energy Oy and what is it worth?",
+      "expected_calls": [{"tool": "search_customer_orders", "args": {"customer": "Aurora"}}],
+      "answer_facts": ["CO-00049", "38464.26"]
+    },
+    {
+      "id": "co-october-count",
+      "question": "How many customer orders were entered in October 2026?",
+      "expected_calls": [{"tool": "search_customer_orders", "args": {"date_from": "2026-10-01", "date_to": "2026-10-31"}}],
+      "answer_facts": ["12"]
+    },
+    {
+      "id": "po-overdue-count",
+      "question": "As of 2026-11-15, how many purchase order lines are overdue?",
+      "expected_calls": [{"tool": "list_open_purchase_orders", "args": {"overdue_only": true, "as_of": "2026-11-15"}}],
+      "answer_facts": ["5"]
+    },
+    {
+      "id": "po-most-overdue",
+      "question": "As of 2026-11-15, which purchase order is the most overdue and by how many days?",
+      "expected_calls": [{"tool": "list_open_purchase_orders", "args": {"overdue_only": true, "as_of": "2026-11-15"}}],
+      "answer_facts": ["PO-00025", "127"]
+    },
+    {
+      "id": "po-open-hydraulix",
+      "question": "How many open purchase order lines do we have with Hydraulix as of 2026-11-15?",
+      "expected_calls": [{"tool": "list_open_purchase_orders", "args": {"supplier": "Hydraulix", "as_of": "2026-11-15"}}],
+      "answer_facts": ["1"]
+    },
+    {
+      "id": "sup-worst",
+      "question": "Which supplier has the worst on-time delivery rate?",
+      "expected_calls": [{"tool": "supplier_performance", "args": {}}],
+      "answer_facts": ["Hydraulix", "57"]
+    },
+    {
+      "id": "sup-steelworks-rate",
+      "question": "What is Steelworks Finland's on-time delivery rate?",
+      "expected_calls": [{"tool": "supplier_performance", "args": {"supplier": "Steelworks"}}],
+      "answer_facts": ["71"]
+    },
+    {
+      "id": "multi-overdue-supplier-reliability",
+      "question": "As of 2026-11-15, which supplier owns the most overdue PO line, and how reliable is that supplier?",
+      "expected_calls": [
+        {"tool": "list_open_purchase_orders", "args": {"overdue_only": true, "as_of": "2026-11-15"}},
+        {"tool": "supplier_performance", "args": {"supplier": "S2004"}}
+      ],
+      "answer_facts": ["S2004", "100"]
+    }
+  ]
+}

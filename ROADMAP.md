@@ -39,7 +39,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 - [x] README and .env.example for the IFS connector
 
 ## v0.3 — agent evaluation
-- [ ] Scenario set: business questions + expected tool calls
+- [x] Scenario set: business questions + expected tool calls
 - [ ] Eval harness that runs Claude against the server and scores tool selection and answer accuracy
   - [ ] Scoring: tool selection, argument match and answer-fact recall per scenario
   - [ ] Offline scripted agent so the harness runs in CI without an API key
