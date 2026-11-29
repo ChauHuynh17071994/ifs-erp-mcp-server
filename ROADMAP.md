@@ -24,9 +24,19 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 ## v0.2 — real IFS connectivity
 - [x] Connector interface: demo SQLite vs IFS Cloud OData REST API
 - [ ] IFS OData client with auth via env vars (no secrets in repo)
+  - [ ] Settings loaded from env vars, secret never printed
+  - [ ] OAuth2 client-credentials token provider with caching
+  - [ ] OData query builder ($filter, $select, $orderby, $top) with safe literal escaping
+  - [ ] HTTP client with server-driven paging (@odata.nextLink) and a row cap
 - [ ] Mapping layer from IFS projections to tool outputs
+  - [ ] Customer orders and inventory
+  - [ ] Purchase orders and supplier performance
+  - [ ] IfsODataConnector registered as `IFS_MCP_CONNECTOR=ifs`
 - [ ] Recorded-response tests for the OData client
 - [ ] Rate limiting and retries
+  - [ ] Retries with exponential backoff on 429/5xx, honouring Retry-After
+  - [ ] Client-side token-bucket rate limiter
+- [ ] README and .env.example for the IFS connector
 
 ## v0.3 — agent evaluation
 - [ ] Scenario set: business questions + expected tool calls
