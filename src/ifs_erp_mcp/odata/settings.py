@@ -30,6 +30,8 @@ class IfsSettings(BaseModel):
     projection_path: str = "/main/ifsapplications/projection/v1"
     timeout_s: float = Field(default=30.0, gt=0)
     max_rows: int = Field(default=1000, ge=1)
+    rate_per_s: float = Field(default=5.0, gt=0)
+    burst: int = Field(default=10, ge=1)
 
     @field_validator("base_url")
     @classmethod
@@ -60,6 +62,8 @@ class IfsSettings(BaseModel):
             "token_url": env.get("IFS_TOKEN_URL"),
             "timeout_s": env.get("IFS_TIMEOUT_S"),
             "max_rows": env.get("IFS_MAX_ROWS"),
+            "rate_per_s": env.get("IFS_RATE_PER_S"),
+            "burst": env.get("IFS_BURST"),
         }
         return cls(
             base_url=env["IFS_BASE_URL"],

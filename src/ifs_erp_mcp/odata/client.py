@@ -18,6 +18,7 @@ import httpx
 
 from .auth import TokenProvider
 from .query import Query
+from .ratelimit import TokenBucket
 from .settings import IfsSettings
 
 
@@ -61,12 +62,14 @@ class ODataClient:
         tokens: TokenProvider | None = None,
         retry: RetryPolicy | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        limiter: TokenBucket | None = None,
     ) -> None:
         self.settings = settings
         self.http = http or httpx.Client(timeout=settings.timeout_s)
         self.tokens = tokens or TokenProvider(settings, self.http)
         self.retry = retry or RetryPolicy()
         self._sleep = sleep
+        self.limiter = limiter or TokenBucket(settings.rate_per_s, settings.burst, sleep=sleep)
         self.retries = 0  # total retries performed, for tests and diagnostics
 
     def get(self, service: str, entity_set: str, query: Query, max_rows: int | None = None) -> Page:
@@ -113,6 +116,7 @@ class ODataClient:
             self._sleep(wait)
 
     def _send_once(self, url: str, params: dict[str, str] | None) -> httpx.Response:
+        self.limiter.acquire()
         headers = {
             "Authorization": f"Bearer {self.tokens.token()}",
             "Accept": "application/json",
