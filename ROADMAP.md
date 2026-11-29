@@ -36,7 +36,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 - [x] Rate limiting and retries
   - [x] Retries with exponential backoff on 429/5xx, honouring Retry-After
   - [x] Client-side token-bucket rate limiter
-- [ ] README and .env.example for the IFS connector
+- [x] README and .env.example for the IFS connector
 
 ## v0.3 — agent evaluation
 - [ ] Scenario set: business questions + expected tool calls

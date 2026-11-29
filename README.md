@@ -1,12 +1,13 @@
 # ifs-erp-mcp-server
 
-> **v0.1** - demo-data server with guardrails, tests and CI. Next: real IFS Cloud OData connector (v0.2). See [ROADMAP.md](ROADMAP.md).
+> **v0.2** - demo-data server plus an IFS Cloud OData connector (OAuth2, paging, retries, rate limiting), with guardrails, tests and CI. Next: agent evaluation (v0.3). See [ROADMAP.md](ROADMAP.md).
 
 An MCP (Model Context Protocol) server that lets Claude and other LLM agents answer business
 questions over IFS ERP data, **safely**: read-only tools, pydantic input validation, row
 limits, a per-tool column allowlist, PII masking and a JSONL audit log of every call.
 It ships with a deterministic SQLite demo database (fictional data) shaped like IFS Cloud
-entities, so it runs offline without credentials.
+entities, so it runs offline without credentials, and an **IFS Cloud OData connector** that
+serves the same tools from a real instance's projections.
 
 ## Problem
 
@@ -38,6 +39,21 @@ Safety layers:
 - **Audit log** - one JSONL line per call: arguments, status, rows, latency; never results.
 - All tools carry MCP `readOnlyHint` annotations.
 
+IFS Cloud connector (`IFS_MCP_CONNECTOR=ifs`):
+
+- **OAuth2 client credentials** against IFS IAM, token cached until 30 s before expiry and
+  refreshed once on a 401. Credentials only from `IFS_*` env vars; the secret is a
+  `SecretStr` and never appears in logs, errors or cassettes. `https://` is enforced.
+- **Safe OData queries** - `$filter` literals are escaped (`O'Brien` -> `'O''Brien'`) and
+  field names validated, so tool arguments cannot inject filter clauses. GET only.
+- **Paging and row cap** - follows `@odata.nextLink` and stops at `IFS_MAX_ROWS`.
+- **Retries and rate limiting** - 429/502/503/504 and transport errors are retried with
+  capped exponential backoff honouring `Retry-After`; a token bucket limits sustained
+  request rate (`IFS_RATE_PER_S`, `IFS_BURST`).
+- **Same contract as the demo** - same pydantic input models, same output shape, same
+  guardrails and audit log; upstream failures become a safe tool error
+  (`status: upstream_error` in the audit log).
+
 ## Architecture
 
 ```mermaid
@@ -46,10 +62,12 @@ flowchart LR
     S --> R[ToolRunner]
     R --> K[Connector]
     K --> V[pydantic input models]
-    V --> T[tool functions]
+    V --> T[demo tool functions]
     T --> D[(ReadOnlyDatabase<br/>SQLite mode=ro)]
-    T --> G[guardrails<br/>row cap · column allowlist · PII mask]
-    G --> R
+    V --> MP[OData mapping]
+    MP --> OC[ODataClient<br/>rate limit · retries · paging]
+    OC -- OAuth2 bearer --> IFS[(IFS Cloud<br/>projections)]
+    R --> G[guardrails<br/>row cap · column allowlist · PII mask]
     R --> A[[audit.jsonl]]
     S -. resources .-> M[ifs://schema]
 ```
@@ -57,7 +75,9 @@ flowchart LR
 ```
 src/ifs_erp_mcp/
   server.py      FastMCP tools/resources + ToolRunner (validation errors, guardrails, audit)
-  connectors.py  Connector interface + DemoConnector (IFS Cloud OData planned)
+  connectors.py  Connector interface, DemoConnector, IfsODataConnector
+  odata/         settings, OAuth2 tokens, query builder, HTTP client, rate limiter,
+                 projection mapping, record/replay cassettes
   tools.py       plain functions per tool, unit-testable without MCP
   models.py      pydantic input models
   guardrails.py  row cap, column allowlist, PII masking
@@ -69,11 +89,16 @@ src/ifs_erp_mcp/
 
 ## Results (measured)
 
-- 82 tests (unit, golden-value, and integration through a real MCP client session) pass
-  in about 0.6 s; CI runs them on Python 3.11 and 3.12 plus a stdio smoke test.
+- 151 tests (unit, golden-value, OData mock/replay, and integration through a real MCP
+  client session) pass in about 0.7 s, fully offline; CI runs them on Python 3.11 and
+  3.12 plus a stdio smoke test.
 - Demo database: 3 sites, 8 customers, 5 suppliers, 30 inventory parts, 60 customer orders
   (143 lines), 40 purchase orders. Known answers are pinned in `tests/test_golden.py`,
   e.g. supplier on-time ranking `S2002, S2004 (100%) > S2001 (71%) > S2005 (67%) > S2003 (57%)`.
+- The OData connector is tested against mocked and replayed IFS-shaped responses only
+  (see `tests/fixtures/odata/README.md`); it has not yet been run against a live IFS
+  Cloud instance, and projection/field names in `odata/mapping.py` may need adjusting to
+  your instance's `$metadata`.
 - Agent-level evaluation (tool selection and answer accuracy with Claude) is planned for
   v0.3; no agent numbers are reported until they are measured.
 
@@ -111,12 +136,19 @@ suppliers?"*
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `IFS_MCP_CONNECTOR` | `demo` | Data source connector |
-| `IFS_MCP_DB_PATH` | `data/demo.db` | SQLite database to serve |
+| `IFS_MCP_CONNECTOR` | `demo` | `demo` (SQLite) or `ifs` (IFS Cloud OData) |
+| `IFS_MCP_DB_PATH` | `data/demo.db` | SQLite database to serve (demo) |
 | `IFS_MCP_AUDIT_LOG` | `logs/audit.jsonl` | Audit log file |
+| `IFS_BASE_URL` | - | IFS Cloud URL, `https://` only (ifs) |
+| `IFS_CLIENT_ID` / `IFS_CLIENT_SECRET` | - | IAM service client with read-only permission sets (ifs) |
+| `IFS_REALM` / `IFS_TOKEN_URL` | `ifs` / derived | IAM realm or explicit token endpoint (ifs) |
+| `IFS_MAX_ROWS` | `1000` | Hard cap on rows fetched per request chain (ifs) |
+| `IFS_RATE_PER_S` / `IFS_BURST` | `5` / `10` | Client-side rate limit (ifs) |
+| `IFS_TIMEOUT_S` | `30` | HTTP timeout (ifs) |
 
-No secrets are needed for the demo. A real IFS Cloud connector (OData, credentials via
-environment variables) is planned for v0.2; see `.env.example`.
+No secrets are needed for the demo. For IFS Cloud, copy `.env.example` to `.env` (git-ignored)
+and use a dedicated IAM client whose permission sets only grant read access to the
+projections listed in `odata/mapping.py`.
 
 ## License
 
