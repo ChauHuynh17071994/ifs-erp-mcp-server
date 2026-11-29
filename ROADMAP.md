@@ -32,7 +32,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
   - [x] Customer orders and inventory
   - [x] Purchase orders and supplier performance
   - [x] IfsODataConnector registered as `IFS_MCP_CONNECTOR=ifs`
-- [ ] Recorded-response tests for the OData client
+- [x] Recorded-response tests for the OData client
 - [ ] Rate limiting and retries
   - [ ] Retries with exponential backoff on 429/5xx, honouring Retry-After
   - [ ] Client-side token-bucket rate limiter

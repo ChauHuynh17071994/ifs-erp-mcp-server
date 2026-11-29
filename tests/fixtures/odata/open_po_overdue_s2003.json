@@ -1,0 +1,39 @@
+{
+  "interactions": [
+    {
+      "request": "GET /main/ifsapplications/projection/v1/PurchaseOrderHandling.svc/PurchaseOrderLineSet?%24filter=ArrivalDate+eq+null+and+Objstate+ne+%27Closed%27+and+Objstate+ne+%27Cancelled%27+and+%28VendorNo+eq+%27S2003%27+or+contains%28VendorName%2C%27S2003%27%29%29+and+PlannedReceiptDate+lt+2026-03-10&%24orderby=PlannedReceiptDate+asc%2COrderNo+asc&%24select=OrderNo%2CLineNo%2CVendorNo%2CVendorName%2CContract%2CObjstate%2CPartNo%2CBuyQtyDue%2CPlannedReceiptDate%2CArrivalDate&%24top=51",
+      "response": {
+        "status": 200,
+        "json": {
+          "@odata.context": "https://ifs.example.com/main/ifsapplications/projection/v1/PurchaseOrderHandling.svc/$metadata#PurchaseOrderLineSet",
+          "value": [
+            {
+              "OrderNo": "PO-2031",
+              "LineNo": "1",
+              "VendorNo": "S2003",
+              "VendorName": "Baltic Castings AS",
+              "Contract": "TMP1",
+              "Objstate": "Confirmed",
+              "PartNo": "P-117",
+              "BuyQtyDue": 40,
+              "PlannedReceiptDate": "2026-02-27",
+              "ArrivalDate": null
+            },
+            {
+              "OrderNo": "PO-2035",
+              "LineNo": "2",
+              "VendorNo": "S2003",
+              "VendorName": "Baltic Castings AS",
+              "Contract": "HEL1",
+              "Objstate": "Released",
+              "PartNo": "P-104",
+              "BuyQtyDue": 12,
+              "PlannedReceiptDate": "2026-03-06",
+              "ArrivalDate": null
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

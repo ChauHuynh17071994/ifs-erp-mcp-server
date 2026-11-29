@@ -1,0 +1,73 @@
+{
+  "interactions": [
+    {
+      "request": "GET /main/ifsapplications/projection/v1/InventoryPartHandling.svc/InventoryPartSet?%24filter=PartNo+eq+%27P-104%27&%24select=PartNo%2CContract%2CDescription%2CUnitMeas%2CSafetyStock",
+      "response": {
+        "status": 200,
+        "json": {
+          "@odata.context": "https://ifs.example.com/main/ifsapplications/projection/v1/InventoryPartHandling.svc/$metadata#InventoryPartSet",
+          "value": [
+            {
+              "PartNo": "P-104",
+              "Contract": "HEL1",
+              "Description": "Hydraulic pump",
+              "UnitMeas": "pcs",
+              "SafetyStock": 20
+            },
+            {
+              "PartNo": "P-104",
+              "Contract": "STO1",
+              "Description": "Hydraulic pump",
+              "UnitMeas": "pcs",
+              "SafetyStock": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": "GET /main/ifsapplications/projection/v1/InventoryPartInStockHandling.svc/InventoryPartInStockSet?%24filter=PartNo+eq+%27P-104%27&%24select=PartNo%2CContract%2CQtyOnhand%2CQtyReserved",
+      "response": {
+        "status": 200,
+        "json": {
+          "@odata.context": "https://ifs.example.com/main/ifsapplications/projection/v1/InventoryPartInStockHandling.svc/$metadata#InventoryPartInStockSet",
+          "value": [
+            {
+              "PartNo": "P-104",
+              "Contract": "HEL1",
+              "LocationNo": "A-01",
+              "QtyOnhand": 14,
+              "QtyReserved": 4
+            },
+            {
+              "PartNo": "P-104",
+              "Contract": "HEL1",
+              "LocationNo": "A-02",
+              "QtyOnhand": 3,
+              "QtyReserved": 0
+            }
+          ],
+          "@odata.nextLink": "https://ifs.example.com/main/ifsapplications/projection/v1/InventoryPartInStockHandling.svc/InventoryPartInStockSet?$skiptoken='2'"
+        }
+      }
+    },
+    {
+      "request": "GET /main/ifsapplications/projection/v1/InventoryPartInStockHandling.svc/InventoryPartInStockSet?%24skiptoken=%272%27",
+      "response": {
+        "status": 200,
+        "json": {
+          "@odata.context": "https://ifs.example.com/main/ifsapplications/projection/v1/InventoryPartInStockHandling.svc/$metadata#InventoryPartInStockSet",
+          "value": [
+            {
+              "PartNo": "P-104",
+              "Contract": "STO1",
+              "LocationNo": "B-01",
+              "QtyOnhand": 9,
+              "QtyReserved": 0
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
