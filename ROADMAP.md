@@ -24,7 +24,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 ## v0.2 — real IFS connectivity
 - [x] Connector interface: demo SQLite vs IFS Cloud OData REST API
 - [ ] IFS OData client with auth via env vars (no secrets in repo)
-  - [ ] Settings loaded from env vars, secret never printed
+  - [x] Settings loaded from env vars, secret never printed
   - [ ] OAuth2 client-credentials token provider with caching
   - [ ] OData query builder ($filter, $select, $orderby, $top) with safe literal escaping
   - [ ] HTTP client with server-driven paging (@odata.nextLink) and a row cap
