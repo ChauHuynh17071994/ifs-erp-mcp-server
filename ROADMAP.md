@@ -29,7 +29,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
   - [x] OData query builder ($filter, $select, $orderby, $top) with safe literal escaping
   - [x] HTTP client with server-driven paging (@odata.nextLink) and a row cap
 - [ ] Mapping layer from IFS projections to tool outputs
-  - [ ] Customer orders and inventory
+  - [x] Customer orders and inventory
   - [ ] Purchase orders and supplier performance
   - [ ] IfsODataConnector registered as `IFS_MCP_CONNECTOR=ifs`
 - [ ] Recorded-response tests for the OData client
