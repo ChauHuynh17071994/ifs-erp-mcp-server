@@ -41,5 +41,9 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 ## v0.3 — agent evaluation
 - [ ] Scenario set: business questions + expected tool calls
 - [ ] Eval harness that runs Claude against the server and scores tool selection and answer accuracy
+  - [ ] Scoring: tool selection, argument match and answer-fact recall per scenario
+  - [ ] Offline scripted agent so the harness runs in CI without an API key
+  - [ ] Claude agent runner over a real MCP session (needs ANTHROPIC_API_KEY, not in CI)
+  - [ ] Report: JSON + markdown table, measured numbers in README
 - [ ] Dockerfile
 - [ ] Demo GIF / transcript in README
