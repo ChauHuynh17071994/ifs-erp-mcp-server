@@ -59,8 +59,15 @@ def build_server(
     db_path: str | Path | None = None,
     audit_path: str | Path | None = None,
     connector: Connector | None = None,
+    runner: ToolRunner | None = None,
 ) -> FastMCP:
-    runner = ToolRunner(connector or create_connector(db_path=db_path), AuditLog(audit_path))
+    """Build the FastMCP server.
+
+    Pass ``runner`` to reuse an existing :class:`ToolRunner` (and its audit log), e.g. when
+    the eval harness drives an LLM agent through a real MCP session.
+    """
+    if runner is None:
+        runner = ToolRunner(connector or create_connector(db_path=db_path), AuditLog(audit_path))
     mcp = FastMCP("ifs-erp")
 
     @mcp.tool(annotations=READ_ONLY)

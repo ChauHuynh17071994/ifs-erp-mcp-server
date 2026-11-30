@@ -70,3 +70,16 @@ async def test_calls_are_audited(server, tmp_path):
         await client.call_tool("list_open_purchase_orders", {"overdue_only": True})
     lines = (tmp_path / "audit.jsonl").read_text().splitlines()
     assert len(lines) == 1 and json.loads(lines[0])["tool"] == "list_open_purchase_orders"
+
+
+async def test_build_server_reuses_an_existing_runner(demo_db, tmp_path):
+    from ifs_erp_mcp.audit import AuditLog
+    from ifs_erp_mcp.connectors import DemoConnector
+    from ifs_erp_mcp.server import ToolRunner
+
+    audit = tmp_path / "shared.jsonl"
+    runner = ToolRunner(DemoConnector(demo_db), AuditLog(audit))
+    async with create_connected_server_and_client_session(build_server(runner=runner)) as client:
+        await client.call_tool("get_inventory_level", {"part_no": "P-104"})
+    runner.run("supplier_performance")
+    assert len(audit.read_text().splitlines()) == 2
