@@ -89,8 +89,8 @@ src/ifs_erp_mcp/
 
 ## Results (measured)
 
-- 174 tests (unit, golden-value, OData mock/replay, eval harness, and integration through
-  a real MCP client session) pass in about 0.9 s, fully offline; CI runs them on Python 3.11 and
+- 184 tests (unit, golden-value, OData mock/replay, eval harness, and integration through
+  a real MCP client session) pass in about 1.1 s, fully offline; CI runs them on Python 3.11 and
   3.12 plus a stdio smoke test.
 - Demo database: 3 sites, 8 customers, 5 suppliers, 30 inventory parts, 60 customer orders
   (143 lines), 40 purchase orders. Known answers are pinned in `tests/test_golden.py`,
@@ -101,9 +101,29 @@ src/ifs_erp_mcp/
   your instance's `$metadata`.
 - Eval harness: 14 business-question scenarios (`evals/scenarios.json`) scored on tool
   recall/precision, argument match and answer-fact recall. CI runs it with an offline
-  keyword-based baseline (`python -m ifs_erp_mcp.evaluate`), which passes 14/14; that
-  baseline was written against these scenarios, so it only proves the pipeline works.
-  Claude agent numbers will be added once measured with an API key.
+  keyword-based baseline, which passes 14/14 (all five categories at 1.00); that baseline
+  was written against these scenarios, so it only proves the pipeline works. The Claude
+  agent runner exists and is tested with a fake client, but **no Claude numbers are
+  published yet**: they need a run with an API key.
+
+## Agent evaluation
+
+```bash
+python -m ifs_erp_mcp.evaluate --agent scripted --out reports          # offline, no key
+pip install -e ".[claude]" && export ANTHROPIC_API_KEY=...             # real model
+python -m ifs_erp_mcp.evaluate --agent claude --model claude-sonnet-4-5 --out reports
+python -m ifs_erp_mcp.compare reports/eval_scripted.json reports/eval_claude.json
+```
+
+- The **Claude agent** builds the MCP server around the harness' tool runner, opens an
+  in-memory MCP client session, lists the tools and runs a Messages API tool-use loop
+  (max 8 turns). Every call therefore goes through the same validation, guardrails and
+  audit log as Claude Desktop would hit; invalid input comes back to the model as an
+  MCP tool error it can recover from.
+- Each run writes `eval_<agent>.json` (per-scenario calls, answer, scores, latency, token
+  usage) and `eval_<agent>.md`. `--min-pass-rate` turns the run into a CI gate.
+- `compare` puts several reports side by side, with pass rate per scenario category
+  (`inv`, `co`, `po`, `sup`, `multi`). CI publishes it to the job summary.
 
 ## Quickstart
 
