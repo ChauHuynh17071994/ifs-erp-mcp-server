@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 - 2026-11-30
+
+Agent evaluation and packaging.
+
+- 14 business-question scenarios with expected tool calls and answer facts.
+- Scoring: tool recall/precision, argument match, answer-fact recall, pass/fail.
+- Offline scripted baseline agent; eval CLI with JSON/markdown reports and a pass-rate gate.
+- Claude agent (`--agent claude`, optional `[claude]` extra) that runs a tool-use loop over
+  a real in-memory MCP session; token usage recorded in reports.
+- `compare` CLI: agents side by side with pass rate per scenario category.
+- Multi-stage Docker image with a read-only seeded demo DB and non-root user; CI builds
+  it and smoke tests it over stdio.
+- Reproducible demo transcript (`docs/demo-transcript.md`), checked for drift in CI.
+
 ## 0.2.0 - 2026-11-29
 
 IFS Cloud connectivity.
