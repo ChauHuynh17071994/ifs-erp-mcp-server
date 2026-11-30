@@ -48,3 +48,23 @@ jobs:
           path: |
             reports/eval_scripted.*
             reports/compare.md
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Build image
+        run: docker build -t ifs-erp-mcp:ci .
+      - name: Install MCP client for the smoke test
+        run: pip install "mcp>=1.6,<2"
+      - name: Smoke test the container over stdio
+        run: python scripts/smoke_stdio.py --docker ifs-erp-mcp:ci
+      - name: Database in the image is read-only for the runtime user
+        run: |
+          docker run --rm --entrypoint sh ifs-erp-mcp:ci -c \
+            'test "$(id -u)" = 10001 && ! touch /app/data/demo.db 2>/dev/null'
