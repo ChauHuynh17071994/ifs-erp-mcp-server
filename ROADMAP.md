@@ -45,5 +45,5 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
   - [x] Offline scripted agent so the harness runs in CI without an API key
   - [x] Claude agent runner over a real MCP session (needs ANTHROPIC_API_KEY, not in CI)
   - [x] Report: JSON + markdown table, measured numbers in README
-- [ ] Dockerfile
+- [x] Dockerfile
 - [ ] Demo GIF / transcript in README
