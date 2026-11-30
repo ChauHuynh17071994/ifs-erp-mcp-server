@@ -134,6 +134,19 @@ pytest -q                                      # run the test suite
 python scripts/smoke_stdio.py data/demo.db     # start the server over stdio and call a tool
 ```
 
+### Docker
+
+```bash
+docker build -t ifs-erp-mcp .
+python scripts/smoke_stdio.py --docker ifs-erp-mcp   # list tools + one call over stdio
+```
+
+The image (Python 3.12 slim, multi-stage) bakes in the seeded demo database as a
+read-only file and runs as a non-root user; the audit log goes to the `/app/logs` volume.
+MCP uses stdio, so there is no port: clients start the container with `docker run -i --rm
+ifs-erp-mcp` (add `-v "$PWD/logs:/app/logs"` to keep the audit log). For IFS Cloud pass
+`--env-file .env -e IFS_MCP_CONNECTOR=ifs`. CI builds the image and runs the same smoke test.
+
 ### Claude Desktop
 
 Add to `claude_desktop_config.json` (use absolute paths):
