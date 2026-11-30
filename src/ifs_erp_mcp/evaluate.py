@@ -1,12 +1,15 @@
 """Run an agent over the scenario set and write a JSON + markdown report.
 
 python -m ifs_erp_mcp.evaluate --agent scripted --db data/demo.db --out reports/
+python -m ifs_erp_mcp.evaluate --agent claude --model claude-sonnet-4-5   # needs ANTHROPIC_API_KEY
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -49,7 +52,10 @@ def evaluate(
             )
     finally:
         conn.close()
-    return {"agent": agent.name, "summary": aggregate(scores), "results": rows}
+    report = {"agent": agent.name, "summary": aggregate(scores), "results": rows}
+    if usage := getattr(agent, "usage", None):
+        report["usage"] = dict(usage)
+    return report
 
 
 def to_markdown(report: dict[str, Any]) -> str:
@@ -65,6 +71,8 @@ def to_markdown(report: dict[str, Any]) -> str:
         "| scenario | passed | args | facts | missing |",
         "|---|---|---|---|---|",
     ]
+    if usage := report.get("usage"):
+        lines[2:2] = [f"Tokens: {usage['input_tokens']} in / {usage['output_tokens']} out", ""]
     for r in report["results"]:
         lines.append(
             f"| {r['scenario_id']} | {'yes' if r['passed'] else 'no'} | {r['args_match']:.2f} "
@@ -73,7 +81,13 @@ def to_markdown(report: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-AGENTS = {"scripted": ScriptedAgent}
+def _claude_agent(model: str | None = None) -> Agent:
+    from .claude_agent import ClaudeAgent
+
+    return ClaudeAgent(model=model)
+
+
+AGENTS = {"scripted": lambda model=None: ScriptedAgent(), "claude": _claude_agent}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -83,10 +97,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--scenarios", default=str(DEFAULT_PATH))
     p.add_argument("--out", default="reports")
     p.add_argument("--min-pass-rate", type=float, default=0.0)
+    p.add_argument("--model", default=None, help="Claude model (default: $IFS_EVAL_MODEL)")
     a = p.parse_args(argv)
+    if a.agent == "claude" and not os.environ.get("ANTHROPIC_API_KEY"):
+        print(
+            "--agent claude needs ANTHROPIC_API_KEY; use --agent scripted offline", file=sys.stderr
+        )
+        return 2
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    report = evaluate(AGENTS[a.agent](), a.db, a.scenarios, out / "audit.jsonl")
+    report = evaluate(AGENTS[a.agent](a.model), a.db, a.scenarios, out / "audit.jsonl")
     (out / f"eval_{a.agent}.json").write_text(json.dumps(report, indent=2) + "\n")
     (out / f"eval_{a.agent}.md").write_text(to_markdown(report))
     print(to_markdown(report))

@@ -30,3 +30,25 @@ def test_cli_writes_reports_and_gates_on_pass_rate(demo_db, tmp_path):
     assert data["agent"] == "scripted-baseline"
     assert (tmp_path / "eval_scripted.md").exists()
     assert main(["--db", str(demo_db), "--out", str(tmp_path), "--min-pass-rate", "1.01"]) == 1
+
+
+def test_claude_agent_without_api_key_exits_with_a_clear_error(
+    demo_db, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert main(["--agent", "claude", "--db", str(demo_db), "--out", str(tmp_path)]) == 2
+    assert "ANTHROPIC_API_KEY" in capsys.readouterr().err
+    assert not (tmp_path / "eval_claude.json").exists()
+
+
+def test_report_includes_token_usage_for_llm_agents(demo_db, tmp_path):
+    class CountingAgent(ScriptedAgent):
+        name = "counting"
+        usage = {"input_tokens": 12, "output_tokens": 3}
+
+    report = evaluate(CountingAgent(), demo_db, audit_path=tmp_path / "a.jsonl")
+    assert report["usage"] == {"input_tokens": 12, "output_tokens": 3}
+    md = to_markdown(report).splitlines()
+    assert md[2] == "Tokens: 12 in / 3 out"
+    assert md[4].startswith("| scenarios |") and md[5].startswith("|---")
+    assert "usage" not in evaluate(ScriptedAgent(), demo_db, audit_path=tmp_path / "b.jsonl")
