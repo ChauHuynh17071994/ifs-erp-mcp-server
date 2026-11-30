@@ -46,4 +46,4 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
   - [x] Claude agent runner over a real MCP session (needs ANTHROPIC_API_KEY, not in CI)
   - [x] Report: JSON + markdown table, measured numbers in README
 - [x] Dockerfile
-- [ ] Demo GIF / transcript in README
+- [x] Demo GIF / transcript in README

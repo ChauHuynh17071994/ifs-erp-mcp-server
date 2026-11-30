@@ -1,6 +1,6 @@
 # ifs-erp-mcp-server
 
-> **v0.2** - demo-data server plus an IFS Cloud OData connector (OAuth2, paging, retries, rate limiting), with guardrails, tests and CI. Next: agent evaluation (v0.3). See [ROADMAP.md](ROADMAP.md).
+> **v0.3** - demo-data server plus an IFS Cloud OData connector (OAuth2, paging, retries, rate limiting), an agent eval harness (offline baseline + Claude over MCP), Docker image, guardrails, tests and CI. See [ROADMAP.md](ROADMAP.md).
 
 An MCP (Model Context Protocol) server that lets Claude and other LLM agents answer business
 questions over IFS ERP data, **safely**: read-only tools, pydantic input validation, row
@@ -54,6 +54,22 @@ IFS Cloud connector (`IFS_MCP_CONNECTOR=ifs`):
   guardrails and audit log; upstream failures become a safe tool error
   (`status: upstream_error` in the audit log).
 
+## Demo
+
+Excerpt from [docs/demo-transcript.md](docs/demo-transcript.md), regenerated in CI from
+the demo database (tool outputs are real MCP responses):
+
+> **Q:** Which purchase order lines are overdue as of 2026-11-15, and how reliable is the
+> supplier of the most overdue one?
+>
+> `list_open_purchase_orders({"as_of": "2026-11-15", "overdue_only": true, ...})`
+> -> 5 lines, most overdue `PO-00025`, 127 days, supplier `S2004`
+>
+> `supplier_performance({"supplier": "S2004"})` -> 7/7 lines on time, contact
+> `o***@nordic.fi.example` (masked)
+>
+> **A:** 5 lines. Most overdue: PO-00025 (127 days, supplier S2004). On-time rate 100%.
+
 ## Architecture
 
 ```mermaid
@@ -89,7 +105,7 @@ src/ifs_erp_mcp/
 
 ## Results (measured)
 
-- 184 tests (unit, golden-value, OData mock/replay, eval harness, and integration through
+- 186 tests (unit, golden-value, OData mock/replay, eval harness, and integration through
   a real MCP client session) pass in about 1.1 s, fully offline; CI runs them on Python 3.11 and
   3.12 plus a stdio smoke test.
 - Demo database: 3 sites, 8 customers, 5 suppliers, 30 inventory parts, 60 customer orders
