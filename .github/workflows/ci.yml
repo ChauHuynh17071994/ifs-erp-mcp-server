@@ -33,6 +33,10 @@ jobs:
         run: |
           python scripts/smoke_stdio.py data/demo.db
           test "$(wc -l < logs/audit.jsonl)" -eq 1
+      - name: Demo transcript is up to date
+        run: |
+          python scripts/demo_transcript.py data/demo.db docs/demo-transcript.md
+          git diff --exit-code docs/demo-transcript.md
       - name: Offline eval harness (scripted baseline, no API key)
         run: python -m ifs_erp_mcp.evaluate --agent scripted --db data/demo.db --out reports --min-pass-rate 1.0
       - name: Publish eval comparison to the job summary
