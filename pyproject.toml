@@ -18,6 +18,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5"]
+claude = ["anthropic>=0.40"]
 
 [project.scripts]
 ifs-erp-mcp = "ifs_erp_mcp.server:main"
