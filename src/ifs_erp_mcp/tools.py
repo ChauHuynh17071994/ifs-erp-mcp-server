@@ -241,10 +241,14 @@ def get_customer_order(db: ReadOnlyDatabase, *, order_no: str) -> dict[str, Any]
         """,
         [header["site"], header["site"], order_no],
     )
+    return summarise_order(header, lines)
+
+
+def summarise_order(header: dict[str, Any], lines: list[dict[str, Any]]) -> dict[str, Any]:
+    """Ship check shared by both connectors: lines for one part draw on one stock pool."""
     claimed: dict[str, float] = {}
     for line in lines:
-        before = claimed.get(line["part_no"], 0)
-        claimed[line["part_no"]] = before + line["buy_qty_due"]
+        claimed[line["part_no"]] = claimed.get(line["part_no"], 0) + line["buy_qty_due"]
         line["can_ship"] = claimed[line["part_no"]] <= line["qty_available_at_site"]
     is_open = header["status"] in OPEN_CUSTOMER_ORDER_STATES
     return {
@@ -309,8 +313,13 @@ def inventory_shortages(
         """,
         [*params, args.limit + 1],
     )
-    truncated = len(rows) > args.limit
-    rows = rows[: args.limit]
+    return summarise_shortages(rows, ref, args.limit)
+
+
+def summarise_shortages(rows: list[dict[str, Any]], ref: str, limit: int) -> dict[str, Any]:
+    """Cover flags shared by both connectors; ``rows`` are sorted shortages (limit + 1)."""
+    truncated = len(rows) > limit
+    rows = rows[:limit]
     for r in rows:
         r["covered"] = r["qty_available"] + r["qty_on_order"] >= r["safety_stock"]
         receipt = r["earliest_planned_receipt"]

@@ -14,11 +14,14 @@ from datetime import date
 from typing import Any
 
 from ..models import (
+    CustomerOrderInput,
     InventoryLevelInput,
+    InventoryShortagesInput,
     OpenPurchaseOrdersInput,
     SearchCustomerOrdersInput,
     SupplierPerformanceInput,
 )
+from ..tools import summarise_order, summarise_shortages
 from .client import ODataClient
 from .query import Query, contains_clause, eq, order
 
@@ -222,4 +225,110 @@ def supplier_performance(client: ODataClient, **kwargs: Any) -> dict[str, Any]:
     out: dict[str, Any] = {"suppliers": suppliers, "count": len(suppliers)}
     if page.truncated:
         out["truncated"] = True  # rate is based on a capped sample
+    return out
+
+
+def get_customer_order(client: ODataClient, **kwargs: Any) -> dict[str, Any]:
+    order_no = CustomerOrderInput(**kwargs).order_no
+    hq = Query(
+        select=[
+            "OrderNo", "CustomerNo", "CustomerName", "Contract", "Objstate", "DateEntered",
+            "WantedDeliveryDate", "CurrencyCode",
+        ],
+        top=1,
+    )  # fmt: skip
+    hq.where("OrderNo", "eq", order_no)
+    found = _get(client, "customer_order", hq, max_rows=1).rows
+    if not found:
+        return {"order_no": order_no, "found": False, "lines": []}
+    h = found[0]
+    header = {
+        "order_no": h["OrderNo"],
+        "customer_id": h["CustomerNo"],
+        "customer_name": h.get("CustomerName"),
+        "site": h["Contract"],
+        "status": h["Objstate"],
+        "date_entered": iso_date(h["DateEntered"]),
+        "wanted_delivery_date": iso_date(h.get("WantedDeliveryDate")),
+        "currency_code": h.get("CurrencyCode"),
+    }
+    lq = Query(
+        select=["LineNo", "PartNo", "CatalogDesc", "BuyQtyDue", "SaleUnitPrice"],
+        orderby=[order("LineNo")],
+    )
+    lq.where("OrderNo", "eq", order_no)
+    raw_lines = _get(client, "customer_order_line", lq).rows
+
+    available: dict[str, float] = defaultdict(float)
+    parts = sorted({r["PartNo"] for r in raw_lines})
+    if parts:
+        sq = Query(select=["PartNo", "QtyOnhand", "QtyReserved"])
+        sq.where("Contract", "eq", header["site"]).any_of("PartNo", parts)
+        for s in _get(client, "inventory_part_in_stock", sq).rows:
+            available[s["PartNo"]] += s["QtyOnhand"] - s["QtyReserved"]
+    lines = [
+        {
+            "line_no": int(r["LineNo"]),
+            "part_no": r["PartNo"],
+            "description": r.get("CatalogDesc"),
+            "buy_qty_due": r["BuyQtyDue"],
+            "sale_unit_price": r["SaleUnitPrice"],
+            "line_value": round(r["BuyQtyDue"] * r["SaleUnitPrice"], 2),
+            "qty_available_at_site": available[r["PartNo"]],
+        }
+        for r in sorted(raw_lines, key=lambda r: int(r["LineNo"]))
+    ]
+    return summarise_order(header, lines)
+
+
+def inventory_shortages(client: ODataClient, **kwargs: Any) -> dict[str, Any]:
+    """Shortages computed client-side from parts, stock and open PO lines (same rule as demo)."""
+    args = InventoryShortagesInput(**kwargs)
+    ref = args.as_of or date.today().isoformat()
+    pq = Query(select=["PartNo", "Contract", "Description", "UnitMeas", "SafetyStock"])
+    sq = Query(select=["PartNo", "Contract", "QtyOnhand", "QtyReserved"])
+    oq = Query(select=["PartNo", "Contract", "BuyQtyDue", "PlannedReceiptDate"])
+    oq.where("ArrivalDate", "eq", None)
+    oq.where("Objstate", "ne", "Closed").where("Objstate", "ne", "Cancelled")
+    if args.site:
+        for q in (pq, sq, oq):
+            q.where("Contract", "eq", args.site)
+    pages = [_get(client, e, q) for e, q in (
+        ("inventory_part", pq), ("inventory_part_in_stock", sq), ("purchase_order_line", oq)
+    )]  # fmt: skip
+    parts, stock_rows, po_rows = (p.rows for p in pages)
+
+    available: dict[tuple[str, str], float] = defaultdict(float)
+    for s in stock_rows:
+        available[s["PartNo"], s["Contract"]] += s["QtyOnhand"] - s["QtyReserved"]
+    on_order: dict[tuple[str, str], float] = defaultdict(float)
+    earliest: dict[tuple[str, str], str] = {}
+    for r in po_rows:
+        key = (r["PartNo"], r["Contract"])
+        on_order[key] += r["BuyQtyDue"]
+        planned = iso_date(r["PlannedReceiptDate"])
+        earliest[key] = min(earliest.get(key, planned), planned)
+
+    rows = []
+    for p in parts:
+        key = (p["PartNo"], p["Contract"])
+        if available[key] >= p["SafetyStock"]:
+            continue
+        rows.append(
+            {
+                "part_no": p["PartNo"],
+                "description": p["Description"],
+                "site": p["Contract"],
+                "unit_meas": p["UnitMeas"],
+                "qty_available": available[key],
+                "safety_stock": p["SafetyStock"],
+                "shortfall": p["SafetyStock"] - available[key],
+                "qty_on_order": on_order.get(key, 0),
+                "earliest_planned_receipt": earliest.get(key),
+            }
+        )
+    rows.sort(key=lambda r: (-r["shortfall"], r["site"], r["part_no"]))
+    out = summarise_shortages(rows, ref, args.limit)
+    if any(p.truncated for p in pages):
+        out["truncated"] = True  # computed from a capped sample
     return out

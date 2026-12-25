@@ -95,10 +95,10 @@ class IfsODataConnector:
         return mapping.supplier_performance(self.client, **kwargs)
 
     def get_customer_order(self, **kwargs: Any) -> dict[str, Any]:
-        raise NotImplementedError("get_customer_order is not mapped to IFS Cloud OData yet")
+        return mapping.get_customer_order(self.client, **kwargs)
 
     def inventory_shortages(self, **kwargs: Any) -> dict[str, Any]:
-        raise NotImplementedError("inventory_shortages is not mapped to IFS Cloud OData yet")
+        return mapping.inventory_shortages(self.client, **kwargs)
 
     def close(self) -> None:
         self.client.close()
