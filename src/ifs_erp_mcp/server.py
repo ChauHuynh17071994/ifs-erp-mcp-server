@@ -149,6 +149,23 @@ def build_server(
         """
         return runner.run("get_customer_order", order_no=order_no)
 
+    @mcp.tool(annotations=READ_ONLY)
+    def inventory_shortages(
+        site: str | None = None,
+        as_of: str | None = None,
+        limit: int = tools.DEFAULT_LIMIT,
+    ) -> dict[str, Any]:
+        """List parts whose available stock is below safety stock, optionally for one site
+        (HEL1, TMP1, STO1), largest shortfall first.
+
+        Each row adds the quantity on open purchase orders for that part and site, the
+        earliest planned receipt date, and covered=true when the incoming quantity brings
+        stock back to safety stock. receipt_overdue=true means that cover relies on a PO
+        line already late at as_of (ISO date, default today). uncovered counts the
+        shortages no open PO will fix.
+        """
+        return runner.run("inventory_shortages", site=site, as_of=as_of, limit=limit)
+
     @mcp.resource("ifs://schema", mime_type="text/markdown")
     def schema_overview() -> str:
         """Data model overview: entities, status values and which tool answers what."""

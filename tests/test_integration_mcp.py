@@ -13,6 +13,7 @@ EXPECTED_TOOLS = {
     "list_open_purchase_orders",
     "supplier_performance",
     "get_customer_order",
+    "inventory_shortages",
 }
 
 
@@ -91,3 +92,10 @@ async def test_get_customer_order_over_mcp(server):
         result = await client.call_tool("get_customer_order", {"order_no": "CO-00003"})
     data = _payload(result)
     assert data["order_no"] == "CO-00003" and data["can_ship_complete"] is False
+
+
+async def test_inventory_shortages_over_mcp(server):
+    async with create_connected_server_and_client_session(server) as client:
+        result = await client.call_tool("inventory_shortages", {"as_of": "2026-11-15"})
+    data = _payload(result)
+    assert data["count"] == 9 and data["uncovered"] == 8

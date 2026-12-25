@@ -82,3 +82,16 @@ class CustomerOrderInput(_Input):
     @classmethod
     def _upper(cls, v):
         return v.upper() if isinstance(v, str) else v
+
+
+class InventoryShortagesInput(_Input):
+    site: str | None = Field(default=None, pattern=r"^[A-Z0-9]{2,10}$")
+    as_of: str | None = None
+    limit: int = _LIMIT
+
+    _check_as_of = field_validator("as_of")(classmethod(lambda cls, v: _iso(v)))
+
+    @field_validator("site", mode="before")
+    @classmethod
+    def _upper(cls, v):
+        return v.upper() if isinstance(v, str) else v

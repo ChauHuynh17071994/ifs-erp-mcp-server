@@ -46,6 +46,13 @@ ALLOWED_COLUMNS: dict[str, frozenset[str]] = {
             "qty_available_at_site", "can_ship",
         }
     ),
+    "inventory_shortages": frozenset(
+        {
+            "part_no", "description", "site", "unit_meas", "qty_available", "safety_stock",
+            "shortfall", "qty_on_order", "earliest_planned_receipt", "covered",
+            "receipt_overdue",
+        }
+    ),
 }  # fmt: skip
 
 _EMAIL = re.compile(r"\b([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b")

@@ -14,6 +14,7 @@ from .models import (
     OPEN_CUSTOMER_ORDER_STATES,
     CustomerOrderInput,
     InventoryLevelInput,
+    InventoryShortagesInput,
     OpenPurchaseOrdersInput,
     SearchCustomerOrdersInput,
     SupplierPerformanceInput,
@@ -253,4 +254,71 @@ def get_customer_order(db: ReadOnlyDatabase, *, order_no: str) -> dict[str, Any]
         "order_value": round(sum(line["line_value"] for line in lines), 2),
         "lines": lines,
         "can_ship_complete": all(line["can_ship"] for line in lines) if is_open else None,
+    }
+
+
+def inventory_shortages(
+    db: ReadOnlyDatabase,
+    *,
+    site: str | None = None,
+    as_of: str | None = None,
+    limit: int = DEFAULT_LIMIT,
+) -> dict[str, Any]:
+    """Parts whose available stock is below safety stock, per site.
+
+    For each shortage the open purchase order quantity for that part and site is added:
+    ``covered`` is true when available + on order reaches the safety stock again.
+    ``receipt_overdue`` marks cover that depends on a PO line already past its planned
+    receipt date at ``as_of`` (default today). Largest shortfall first.
+    """
+    args = InventoryShortagesInput(site=site, as_of=as_of, limit=limit)
+    ref = _as_of(args.as_of)
+    params: list[Any] = []
+    site_clause = ""
+    if args.site:
+        site_clause = "WHERE ip.contract = ?"
+        params.append(args.site)
+    rows = db.query(
+        f"""
+        WITH stock AS (
+            SELECT ip.part_no, ip.contract, ip.description, ip.unit_meas, ip.safety_stock,
+                   COALESCE(SUM(s.qty_onhand - s.qty_reserved), 0) AS qty_available
+            FROM inventory_part ip
+            LEFT JOIN inventory_part_in_stock s
+                   ON s.part_no = ip.part_no AND s.contract = ip.contract
+            {site_clause}
+            GROUP BY ip.part_no, ip.contract
+        ), incoming AS (
+            SELECT l.part_no, po.contract, SUM(l.buy_qty_due) AS qty_on_order,
+                   MIN(l.planned_receipt_date) AS earliest_receipt
+            FROM purchase_order_line l
+            JOIN purchase_order po ON po.order_no = l.order_no
+            WHERE l.arrival_date IS NULL AND po.objstate NOT IN ('Closed', 'Cancelled')
+            GROUP BY l.part_no, po.contract
+        )
+        SELECT st.part_no, st.description, st.contract AS site, st.unit_meas,
+               st.qty_available, st.safety_stock,
+               st.safety_stock - st.qty_available AS shortfall,
+               COALESCE(i.qty_on_order, 0) AS qty_on_order,
+               i.earliest_receipt AS earliest_planned_receipt
+        FROM stock st
+        LEFT JOIN incoming i ON i.part_no = st.part_no AND i.contract = st.contract
+        WHERE st.qty_available < st.safety_stock
+        ORDER BY shortfall DESC, st.contract, st.part_no
+        LIMIT ?
+        """,
+        [*params, args.limit + 1],
+    )
+    truncated = len(rows) > args.limit
+    rows = rows[: args.limit]
+    for r in rows:
+        r["covered"] = r["qty_available"] + r["qty_on_order"] >= r["safety_stock"]
+        receipt = r["earliest_planned_receipt"]
+        r["receipt_overdue"] = receipt is not None and receipt < ref
+    return {
+        "as_of": ref,
+        "shortages": rows,
+        "count": len(rows),
+        "uncovered": sum(not r["covered"] for r in rows),
+        "truncated": truncated,
     }
