@@ -28,6 +28,9 @@ QUESTIONS = [
     "Which purchase order lines are overdue as of 2026-11-15, and how reliable is the "
     "supplier of the most overdue one?",
     "Which supplier has the worst on-time delivery rate?",
+    "Can customer order CO-00003 ship complete from stock at its site?",
+    "As of 2026-11-15, which shortage at site STO1 is only covered by a purchase order "
+    "that is already late?",
 ]
 MAX_ITEMS = 3
 VOLATILE = {"ts", "call_id", "duration_ms"}  # keep the transcript reproducible

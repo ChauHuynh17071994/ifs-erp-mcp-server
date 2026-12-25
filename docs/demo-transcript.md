@@ -170,9 +170,87 @@ over an MCP client session (lists trimmed to the first rows).
 
 **Answer:** Hydraulix GmbH (S2003): 57% on time.
 
+## 4. Can customer order CO-00003 ship complete from stock at its site?
+
+**Tool call** `get_customer_order({"order_no": "CO-00003"})`
+
+```json
+{
+  "order_no": "CO-00003",
+  "customer_id": "C1008",
+  "customer_name": "Arctic Build Oy",
+  "site": "TMP1",
+  "status": "PartiallyDelivered",
+  "date_entered": "2026-08-30",
+  "wanted_delivery_date": "2026-09-07",
+  "currency_code": "EUR",
+  "found": true,
+  "open": true,
+  "order_value": 12136.5,
+  "lines": [
+    {
+      "line_no": 1,
+      "part_no": "P-102",
+      "description": "Hydraulic cylinder HC-80",
+      "buy_qty_due": 29.0,
+      "sale_unit_price": 418.5,
+      "line_value": 12136.5,
+      "qty_available_at_site": 19.0,
+      "can_ship": false
+    }
+  ],
+  "can_ship_complete": false
+}
+```
+
+**Answer:** No. Lines that cannot ship: P-102 (29 ordered, 19 available).
+
+## 5. As of 2026-11-15, which shortage at site STO1 is only covered by a purchase order that is already late?
+
+**Tool call** `inventory_shortages({"as_of": "2026-11-15", "site": "STO1"})`
+
+```json
+{
+  "as_of": "2026-11-15",
+  "shortages": [
+    {
+      "part_no": "P-103",
+      "description": "Control board CB-2",
+      "site": "STO1",
+      "unit_meas": "pcs",
+      "qty_available": 21.0,
+      "safety_stock": 25.0,
+      "shortfall": 4.0,
+      "qty_on_order": 248.0,
+      "earliest_planned_receipt": "2026-07-11",
+      "covered": true,
+      "receipt_overdue": true
+    },
+    {
+      "part_no": "P-100",
+      "description": "Steel shaft 40 mm",
+      "site": "STO1",
+      "unit_meas": "pcs",
+      "qty_available": 49.0,
+      "safety_stock": 50.0,
+      "shortfall": 1.0,
+      "qty_on_order": 0,
+      "earliest_planned_receipt": null,
+      "covered": false,
+      "receipt_overdue": false
+    }
+  ],
+  "count": 2,
+  "uncovered": 1,
+  "truncated": false
+}
+```
+
+**Answer:** P-103 at STO1, planned 2026-07-11
+
 ## Audit log
 
-8 JSONL entries (each call is logged once by the agent run and once by the MCP replay). Example entry (timestamp, id and latency omitted); results are never logged:
+12 JSONL entries (each call is logged once by the agent run and once by the MCP replay). Example entry (timestamp, id and latency omitted); results are never logged:
 
 ```json
 {
