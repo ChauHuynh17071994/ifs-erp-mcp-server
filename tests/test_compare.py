@@ -3,6 +3,7 @@ import json
 from ifs_erp_mcp.agents import ScriptedAgent
 from ifs_erp_mcp.compare import category_pass_rates, compare, main
 from ifs_erp_mcp.evaluate import evaluate
+from ifs_erp_mcp.scenarios import load_scenarios
 
 
 def _fake(agent, results, usage=None):
@@ -46,5 +47,6 @@ def test_cli_reads_real_eval_reports(demo_db, tmp_path):
     out = tmp_path / "compare.md"
     assert main([str(path), "--out", str(out)]) == 0
     text = out.read_text()
-    assert "| scripted-baseline | 14 | 1.000 |" in text
-    assert "| agent | co | inv | multi | po | sup |" in text
+    n = len(load_scenarios().scenarios)
+    assert f"| scripted-baseline | {n} | 1.000 |" in text
+    assert "| agent | co | inv | multi | ord | po | short | sup |" in text

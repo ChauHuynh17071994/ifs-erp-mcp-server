@@ -36,6 +36,8 @@ def test_scenario_set_is_well_formed():
         "get_inventory_level",
         "list_open_purchase_orders",
         "supplier_performance",
+        "get_customer_order",
+        "inventory_shortages",
     }
 
 

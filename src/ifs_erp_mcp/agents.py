@@ -15,6 +15,7 @@ from .scoring import ToolCall
 from .server import ToolRunner
 
 _PART = re.compile(r"\b([A-Z]{1,4}-\d{1,6})\b")
+_ORDER = re.compile(r"\b(CO-\d{1,6})\b")
 _SITE = re.compile(r"\b(HEL1|TMP1|STO1)\b")
 _DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 _MONTHS = {"october 2026": ("2026-10-01", "2026-10-31")}
@@ -42,6 +43,43 @@ class ScriptedAgent:
         name = next((n for n in _NAMES if n.lower() in q), None)
         date = _DATE.search(question)
         as_of = date.group(1) if date else None
+
+        if order := _ORDER.search(question):
+            res = call("get_customer_order", order_no=order.group(1))
+            if not res["found"]:
+                return calls, f"Order {order.group(1)} not found."
+            blocked = [ln for ln in res["lines"] if not ln["can_ship"]]
+            if not blocked:
+                return calls, f"Yes, {res['order_no']} can ship complete."
+            details = ", ".join(
+                f"{ln['part_no']} ({ln['buy_qty_due']:g} ordered, "
+                f"{ln['qty_available_at_site']:g} available)"
+                for ln in blocked
+            )
+            return calls, f"No. Lines that cannot ship: {details}."
+
+        if any(w in q for w in ("shortage", "shortfall")) or (
+            "below safety stock" in q and not _PART.search(question)
+        ):
+            site = _SITE.search(question)
+            args = {"as_of": as_of} if as_of else {}
+            if site:
+                args["site"] = site.group(1)
+            res = call("inventory_shortages", **args)
+            if not res["shortages"]:
+                return calls, "No shortages."
+            if "late" in q or "overdue" in q:
+                late = [r for r in res["shortages"] if r["covered"] and r["receipt_overdue"]]
+                found = [
+                    f"{r['part_no']} at {r['site']}, planned {r['earliest_planned_receipt']}"
+                    for r in late
+                ]
+                return calls, "; ".join(found) or "None."
+            top = res["shortages"][0]
+            return calls, (
+                f"{res['count']} shortages, {res['uncovered']} not covered by an open PO. "
+                f"Largest: {top['part_no']} at {top['site']}, short by {top['shortfall']:g}."
+            )
 
         # "Gearbox GB-12 (part P-104)": prefer the token right after "part", else the first
         parts = _PART.findall(question)

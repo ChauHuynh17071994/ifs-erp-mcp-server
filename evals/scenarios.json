@@ -88,6 +88,36 @@
         {"tool": "supplier_performance", "args": {"supplier": "S2004"}}
       ],
       "answer_facts": ["S2004", "100"]
+    },
+    {
+      "id": "ord-co3-ship",
+      "question": "Can customer order CO-00003 ship complete from stock at its site? If not, which part is short and how many are available?",
+      "expected_calls": [{"tool": "get_customer_order", "args": {"order_no": "CO-00003"}}],
+      "answer_facts": ["P-102", "19"]
+    },
+    {
+      "id": "ord-co49-blocked-lines",
+      "question": "Which parts on Aurora's order CO-00049 cannot ship from stock?",
+      "expected_calls": [{"tool": "get_customer_order", "args": {"order_no": "CO-00049"}}],
+      "answer_facts": ["P-104", "P-102"]
+    },
+    {
+      "id": "short-uncovered-count",
+      "question": "As of 2026-11-15, how many parts are below safety stock with no open purchase order to cover the shortage?",
+      "expected_calls": [{"tool": "inventory_shortages", "args": {"as_of": "2026-11-15"}}],
+      "answer_facts": ["8"]
+    },
+    {
+      "id": "short-largest",
+      "question": "Which part has the largest shortfall against safety stock, at which site, and by how much?",
+      "expected_calls": [{"tool": "inventory_shortages", "args": {}}],
+      "answer_facts": ["P-101", "TMP1", "87"]
+    },
+    {
+      "id": "short-sto1-overdue-cover",
+      "question": "As of 2026-11-15, which shortage at site STO1 is only covered by a purchase order that is already late, and when was it planned to arrive?",
+      "expected_calls": [{"tool": "inventory_shortages", "args": {"site": "STO1", "as_of": "2026-11-15"}}],
+      "answer_facts": ["P-103", "2026-07-11"]
     }
   ]
 }
