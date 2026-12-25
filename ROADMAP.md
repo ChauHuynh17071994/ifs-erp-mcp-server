@@ -57,4 +57,4 @@ v0.3 answers questions about one entity at a time. Planners ask cross-entity que
 - [x] `ifs-erp-mcp-audit` CLI: summary of the audit log (calls per tool, error rate, p50/p95 latency)
 - [x] Eval scenarios for the new tools; offline baseline updated, CI gate stays at 100%
 - [x] README and schema description: new tools, prompts, audit report, measured numbers
-- [ ] Release 0.4.0: version bump and changelog
+- [x] Release 0.4.0: version bump and changelog

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 - 2026-12-25
+
+Order fulfilment and shortages.
+
+- `get_customer_order`: one order with its lines; per line the stock at the order's site
+  and whether it can ship, with lines for one part sharing that stock in line order.
+- `inventory_shortages`: parts below safety stock per site with open PO cover, earliest
+  planned receipt, `covered` and `receipt_overdue`.
+- Both tools on the IFS Cloud OData connector too, with the same rules (shared helpers).
+- MCP prompts: `overdue_po_review`, `shortage_check`, `order_fulfilment`.
+- `ifs-erp-mcp-audit`: audit-log summary per tool (statuses, failure rate, p50/p95
+  latency, average rows) with a `--max-failure-rate` gate; CI gates the eval run on it.
+- Eval runs write `audit_<agent>.jsonl`, fresh per run.
+- 5 new eval scenarios (19 in total, categories `ord` and `short`); offline baseline
+  19/19. Demo transcript extended with both new tools.
+
 ## 0.3.0 - 2026-11-30
 
 Agent evaluation and packaging.
