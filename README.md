@@ -1,6 +1,6 @@
 # ifs-erp-mcp-server
 
-> **v0.3** - demo-data server plus an IFS Cloud OData connector (OAuth2, paging, retries, rate limiting), an agent eval harness (offline baseline + Claude over MCP), Docker image, guardrails, tests and CI. See [ROADMAP.md](ROADMAP.md).
+> **v0.4** - six read-only tools (orders, order fulfilment, inventory, shortages, purchase orders, supplier performance) and three MCP prompts over demo data or an IFS Cloud OData connector (OAuth2, paging, retries, rate limiting), an agent eval harness (offline baseline + Claude over MCP), an audit-log report, Docker image, guardrails, tests and CI. See [ROADMAP.md](ROADMAP.md).
 
 An MCP (Model Context Protocol) server that lets Claude and other LLM agents answer business
 questions over IFS ERP data, **safely**: read-only tools, pydantic input validation, row
@@ -25,6 +25,13 @@ prompt.
 | `get_inventory_level` | On hand / reserved / available stock per site, flagged below safety stock |
 | `list_open_purchase_orders` | Unreceived PO lines, optional `overdue_only` relative to an `as_of` date |
 | `supplier_performance` | Suppliers ranked by on-time delivery rate and average days late |
+| `get_customer_order` | One order with its lines; per line the stock at the order's site and whether it can ship (lines for one part share the stock), plus `can_ship_complete` |
+| `inventory_shortages` | Parts below safety stock per site, largest shortfall first, with open PO quantity, earliest planned receipt, `covered` and `receipt_overdue` |
+
+Prompts (MCP prompt templates a client can offer as one-click tasks): `overdue_po_review`
+(overdue lines, supplier reliability, shortages that wait on a late PO), `shortage_check`
+(uncovered shortages first) and `order_fulfilment` (can this order ship, and is a PO on
+the way for the short lines). Each tells the model to use only numbers from the tools.
 
 Resources: `ifs://schema` (data model + "which tool answers what", written for the LLM) and
 `ifs://schema/ddl` (SQL DDL).
@@ -98,6 +105,7 @@ src/ifs_erp_mcp/
   models.py      pydantic input models
   guardrails.py  row cap, column allowlist, PII masking
   audit.py       JSONL audit log
+  audit_report.py  ifs-erp-mcp-audit: calls, failures and latency per tool
   db.py          read-only SQLite access
   seed.py        deterministic demo data generator
   sql/           schema DDL and LLM-facing schema description
@@ -105,19 +113,23 @@ src/ifs_erp_mcp/
 
 ## Results (measured)
 
-- 186 tests (unit, golden-value, OData mock/replay, eval harness, and integration through
-  a real MCP client session) pass in about 1.1 s, fully offline; CI runs them on Python 3.11 and
+- 230 tests (unit, golden-value, OData mock/replay, eval harness, audit report, and
+  integration through a real MCP client session) pass in about 1.4 s, fully offline; CI runs them on Python 3.11 and
   3.12 plus a stdio smoke test.
 - Demo database: 3 sites, 8 customers, 5 suppliers, 30 inventory parts, 60 customer orders
   (143 lines), 40 purchase orders. Known answers are pinned in `tests/test_golden.py`,
   e.g. supplier on-time ranking `S2002, S2004 (100%) > S2001 (71%) > S2005 (67%) > S2003 (57%)`.
+- Fulfilment and shortages on the demo data (as of 2026-11-15): 25 of 46 open customer
+  orders can ship complete from site stock; 9 part/site combinations are below safety
+  stock, 8 of them with no open PO to cover them, and the one covered shortage (P-103 at
+  STO1) waits on a PO line planned for 2026-07-11, i.e. overdue.
 - The OData connector is tested against mocked and replayed IFS-shaped responses only
   (see `tests/fixtures/odata/README.md`); it has not yet been run against a live IFS
   Cloud instance, and projection/field names in `odata/mapping.py` may need adjusting to
   your instance's `$metadata`.
-- Eval harness: 14 business-question scenarios (`evals/scenarios.json`) scored on tool
+- Eval harness: 19 business-question scenarios (`evals/scenarios.json`) scored on tool
   recall/precision, argument match and answer-fact recall. CI runs it with an offline
-  keyword-based baseline, which passes 14/14 (all five categories at 1.00); that baseline
+  keyword-based baseline, which passes 19/19 (all seven categories at 1.00); that baseline
   was written against these scenarios, so it only proves the pipeline works. The Claude
   agent runner exists and is tested with a fake client, but **no Claude numbers are
   published yet**: they need a run with an API key.
@@ -139,7 +151,22 @@ python -m ifs_erp_mcp.compare reports/eval_scripted.json reports/eval_claude.jso
 - Each run writes `eval_<agent>.json` (per-scenario calls, answer, scores, latency, token
   usage) and `eval_<agent>.md`. `--min-pass-rate` turns the run into a CI gate.
 - `compare` puts several reports side by side, with pass rate per scenario category
-  (`inv`, `co`, `po`, `sup`, `multi`). CI publishes it to the job summary.
+  (`inv`, `co`, `ord`, `short`, `po`, `sup`, `multi`). CI publishes it to the job summary.
+
+## Audit report
+
+```bash
+ifs-erp-mcp-audit logs/audit.jsonl                 # markdown table
+ifs-erp-mcp-audit logs/audit.jsonl --since 2026-11-15 --json
+ifs-erp-mcp-audit reports/audit_scripted.jsonl --max-failure-rate 0   # exit 1 above the limit
+```
+
+Per tool: calls, `ok` / `invalid_input` / `upstream_error` / `error`, failure rate, p50 and
+p95 latency (nearest rank) and average rows returned. The audit log holds no results, so
+the report is safe to share. Each eval run writes its own `audit_<agent>.jsonl`; CI requires
+zero failed calls in the scripted run and adds the table to the job summary. Measured on
+the scripted eval run (20 calls, local machine): no failures, p95 under 1 ms per tool on
+the SQLite demo.
 
 ## Quickstart
 

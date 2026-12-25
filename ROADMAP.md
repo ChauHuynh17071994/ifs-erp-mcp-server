@@ -56,5 +56,5 @@ v0.3 answers questions about one entity at a time. Planners ask cross-entity que
 - [x] MCP prompts: reusable prompt templates for overdue PO review and shortage check
 - [x] `ifs-erp-mcp-audit` CLI: summary of the audit log (calls per tool, error rate, p50/p95 latency)
 - [x] Eval scenarios for the new tools; offline baseline updated, CI gate stays at 100%
-- [ ] README and schema description: new tools, prompts, audit report, measured numbers
+- [x] README and schema description: new tools, prompts, audit report, measured numbers
 - [ ] Release 0.4.0: version bump and changelog
