@@ -48,3 +48,25 @@ def test_open_and_overdue_purchase_orders(db):
 def test_supplier_ranking(db):
     ranking = [s["supplier_id"] for s in tools.supplier_performance(db)["suppliers"]]
     assert ranking == ["S2002", "S2004", "S2001", "S2005", "S2003"]
+
+
+def test_open_orders_that_can_ship_complete(db):
+    open_orders = [
+        o
+        for status in ("Planned", "Released", "Reserved", "PartiallyDelivered")
+        for o in tools.search_customer_orders(db, status=status, limit=200)["orders"]
+    ]
+    verdicts = [
+        tools.get_customer_order(db, order_no=o["order_no"])["can_ship_complete"]
+        for o in open_orders
+    ]
+    assert len(verdicts) == 46 and sum(verdicts) == 25
+
+
+def test_shortages(db):
+    res = tools.inventory_shortages(db, as_of=AS_OF, limit=200)
+    assert (res["count"], res["uncovered"]) == (9, 8)
+    covered = [r for r in res["shortages"] if r["covered"]]
+    assert [(r["part_no"], r["site"], r["receipt_overdue"]) for r in covered] == [
+        ("P-103", "STO1", True)
+    ]
