@@ -70,3 +70,15 @@ class OpenPurchaseOrdersInput(_Input):
 
 class SupplierPerformanceInput(_DateRange):
     supplier: str | None = _TEXT
+
+
+OPEN_CUSTOMER_ORDER_STATES = ("Planned", "Released", "Reserved", "PartiallyDelivered")
+
+
+class CustomerOrderInput(_Input):
+    order_no: str = Field(pattern=r"^CO-\d{1,6}$", description="e.g. CO-00049")
+
+    @field_validator("order_no", mode="before")
+    @classmethod
+    def _upper(cls, v):
+        return v.upper() if isinstance(v, str) else v

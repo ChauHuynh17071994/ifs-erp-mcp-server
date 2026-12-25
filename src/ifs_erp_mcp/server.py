@@ -139,6 +139,16 @@ def build_server(
             date_to=date_to,
         )
 
+    @mcp.tool(annotations=READ_ONLY)
+    def get_customer_order(order_no: str) -> dict[str, Any]:
+        """Get one customer order (e.g. CO-00049) with its lines.
+
+        Each line shows the stock available at the order's site and whether it can ship;
+        lines for the same part share that stock in line order. can_ship_complete is true
+        when every line can ship, and null for orders that are no longer open.
+        """
+        return runner.run("get_customer_order", order_no=order_no)
+
     @mcp.resource("ifs://schema", mime_type="text/markdown")
     def schema_overview() -> str:
         """Data model overview: entities, status values and which tool answers what."""

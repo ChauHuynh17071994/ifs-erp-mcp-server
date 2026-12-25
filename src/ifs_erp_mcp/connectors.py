@@ -33,6 +33,8 @@ class Connector(Protocol):
 
     def supplier_performance(self, **kwargs: Any) -> dict[str, Any]: ...
 
+    def get_customer_order(self, **kwargs: Any) -> dict[str, Any]: ...
+
     def close(self) -> None: ...
 
 
@@ -55,6 +57,9 @@ class DemoConnector:
 
     def supplier_performance(self, **kwargs: Any) -> dict[str, Any]:
         return tools.supplier_performance(self.db, **kwargs)
+
+    def get_customer_order(self, **kwargs: Any) -> dict[str, Any]:
+        return tools.get_customer_order(self.db, **kwargs)
 
     def close(self) -> None:
         self.db.close()
@@ -83,6 +88,9 @@ class IfsODataConnector:
 
     def supplier_performance(self, **kwargs: Any) -> dict[str, Any]:
         return mapping.supplier_performance(self.client, **kwargs)
+
+    def get_customer_order(self, **kwargs: Any) -> dict[str, Any]:
+        raise NotImplementedError("get_customer_order is not mapped to IFS Cloud OData yet")
 
     def close(self) -> None:
         self.client.close()

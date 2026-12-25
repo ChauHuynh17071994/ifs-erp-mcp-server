@@ -11,6 +11,8 @@ from typing import Any
 
 from .db import ReadOnlyDatabase
 from .models import (
+    OPEN_CUSTOMER_ORDER_STATES,
+    CustomerOrderInput,
     InventoryLevelInput,
     OpenPurchaseOrdersInput,
     SearchCustomerOrdersInput,
@@ -199,3 +201,56 @@ def supplier_performance(
         r["on_time_rate"] = round(r["on_time_lines"] / r["received_lines"], 3)
     rows.sort(key=lambda r: (-r["on_time_rate"], r["supplier_id"]))
     return {"suppliers": rows, "count": len(rows)}
+
+
+def get_customer_order(db: ReadOnlyDatabase, *, order_no: str) -> dict[str, Any]:
+    """One customer order with its lines and whether each line can ship from site stock.
+
+    Stock is checked at the order's site. Lines for the same part draw on the same
+    available quantity in line order, so two lines cannot both claim the last units.
+    ``can_ship_complete`` is only set for open orders (Planned to PartiallyDelivered).
+    """
+    order_no = CustomerOrderInput(order_no=order_no).order_no
+    headers = db.query(
+        """
+        SELECT co.order_no, co.customer_id, ci.name AS customer_name, co.contract AS site,
+               co.objstate AS status, co.date_entered, co.wanted_delivery_date,
+               co.currency_code
+        FROM customer_order co
+        JOIN customer_info ci ON ci.customer_id = co.customer_id
+        WHERE co.order_no = ?
+        """,
+        [order_no],
+    )
+    if not headers:
+        return {"order_no": order_no, "found": False, "lines": []}
+    header = headers[0]
+    lines = db.query(
+        """
+        SELECT l.line_no, l.part_no, ip.description, l.buy_qty_due, l.sale_unit_price,
+               ROUND(l.buy_qty_due * l.sale_unit_price, 2) AS line_value,
+               COALESCE((SELECT SUM(s.qty_onhand - s.qty_reserved)
+                         FROM inventory_part_in_stock s
+                         WHERE s.part_no = l.part_no AND s.contract = ?), 0)
+                   AS qty_available_at_site
+        FROM customer_order_line l
+        LEFT JOIN inventory_part ip ON ip.part_no = l.part_no AND ip.contract = ?
+        WHERE l.order_no = ?
+        ORDER BY l.line_no
+        """,
+        [header["site"], header["site"], order_no],
+    )
+    claimed: dict[str, float] = {}
+    for line in lines:
+        before = claimed.get(line["part_no"], 0)
+        claimed[line["part_no"]] = before + line["buy_qty_due"]
+        line["can_ship"] = claimed[line["part_no"]] <= line["qty_available_at_site"]
+    is_open = header["status"] in OPEN_CUSTOMER_ORDER_STATES
+    return {
+        **header,
+        "found": True,
+        "open": is_open,
+        "order_value": round(sum(line["line_value"] for line in lines), 2),
+        "lines": lines,
+        "can_ship_complete": all(line["can_ship"] for line in lines) if is_open else None,
+    }

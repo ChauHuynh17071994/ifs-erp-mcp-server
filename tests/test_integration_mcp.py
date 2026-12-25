@@ -12,6 +12,7 @@ EXPECTED_TOOLS = {
     "get_inventory_level",
     "list_open_purchase_orders",
     "supplier_performance",
+    "get_customer_order",
 }
 
 
@@ -83,3 +84,10 @@ async def test_build_server_reuses_an_existing_runner(demo_db, tmp_path):
         await client.call_tool("get_inventory_level", {"part_no": "P-104"})
     runner.run("supplier_performance")
     assert len(audit.read_text().splitlines()) == 2
+
+
+async def test_get_customer_order_over_mcp(server):
+    async with create_connected_server_and_client_session(server) as client:
+        result = await client.call_tool("get_customer_order", {"order_no": "CO-00003"})
+    data = _payload(result)
+    assert data["order_no"] == "CO-00003" and data["can_ship_complete"] is False

@@ -50,7 +50,7 @@ Each item is one small, reviewable commit. Stack: Python 3.11+, official `mcp` P
 
 ## v0.4 — order fulfilment and shortages
 v0.3 answers questions about one entity at a time. Planners ask cross-entity questions: "can we ship this order from stock?", "which parts are short and is a purchase order on the way?". These need new read-only tools, not more prompt work.
-- [ ] Tool `get_customer_order`: one order with its lines and, per line, stock available at the order's site and whether it can ship
+- [x] Tool `get_customer_order`: one order with its lines and, per line, stock available at the order's site and whether it can ship
 - [ ] Tool `inventory_shortages`: parts below safety stock per site, with open purchase order quantity, earliest planned receipt and whether the shortage is covered
 - [ ] OData mapping for both new tools (IFS connector parity)
 - [ ] MCP prompts: reusable prompt templates for overdue PO review and shortage check
