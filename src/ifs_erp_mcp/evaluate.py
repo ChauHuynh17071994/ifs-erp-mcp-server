@@ -106,7 +106,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    report = evaluate(AGENTS[a.agent](a.model), a.db, a.scenarios, out / "audit.jsonl")
+    # one audit log per agent and run, so ifs-erp-mcp-audit reports exactly this run
+    audit_path = out / f"audit_{a.agent}.jsonl"
+    audit_path.unlink(missing_ok=True)
+    report = evaluate(AGENTS[a.agent](a.model), a.db, a.scenarios, audit_path)
     (out / f"eval_{a.agent}.json").write_text(json.dumps(report, indent=2) + "\n")
     (out / f"eval_{a.agent}.md").write_text(to_markdown(report))
     print(to_markdown(report))

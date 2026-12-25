@@ -52,3 +52,14 @@ def test_report_includes_token_usage_for_llm_agents(demo_db, tmp_path):
     assert md[2] == "Tokens: 12 in / 3 out"
     assert md[4].startswith("| scenarios |") and md[5].startswith("|---")
     assert "usage" not in evaluate(ScriptedAgent(), demo_db, audit_path=tmp_path / "b.jsonl")
+
+
+def test_cli_writes_a_fresh_audit_log_per_agent(demo_db, tmp_path):
+    from ifs_erp_mcp.evaluate import main
+
+    args = ["--agent", "scripted", "--db", str(demo_db), "--out", str(tmp_path)]
+    assert main(args) == 0
+    first = (tmp_path / "audit_scripted.jsonl").read_text().splitlines()
+    assert main(args) == 0
+    assert len((tmp_path / "audit_scripted.jsonl").read_text().splitlines()) == len(first)
+    assert not (tmp_path / "audit.jsonl").exists()
