@@ -22,6 +22,7 @@ claude = ["anthropic>=0.40"]
 
 [project.scripts]
 ifs-erp-mcp = "ifs_erp_mcp.server:main"
+ifs-erp-mcp-audit = "ifs_erp_mcp.audit_report:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
