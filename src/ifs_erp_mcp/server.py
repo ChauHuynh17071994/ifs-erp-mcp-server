@@ -166,6 +166,40 @@ def build_server(
         """
         return runner.run("inventory_shortages", site=site, as_of=as_of, limit=limit)
 
+    @mcp.prompt(title="Overdue purchase order review")
+    def overdue_po_review(as_of: str | None = None) -> str:
+        """Review overdue purchase order lines and the reliability of their suppliers."""
+        day = f"as of {as_of}" if as_of else "as of today"
+        return (
+            f"List the overdue purchase order lines {day} with list_open_purchase_orders "
+            "(overdue_only=true). Group them by supplier, and for each supplier call "
+            "supplier_performance to get its on-time rate. Then check inventory_shortages for "
+            "parts whose only cover is one of these late lines (receipt_overdue=true). "
+            "Answer with: the number of overdue lines, the most overdue line, the suppliers "
+            "to chase first and why. Use only numbers returned by the tools."
+        )
+
+    @mcp.prompt(title="Shortage check")
+    def shortage_check(site: str | None = None) -> str:
+        """Find parts below safety stock and say which ones no purchase order will fix."""
+        where = f"at site {site}" if site else "across all sites"
+        return (
+            f"Call inventory_shortages {where}. Report the shortages that are not covered by "
+            "an open purchase order first, largest shortfall first, then the covered ones "
+            "whose cover is overdue. For each part give site, available, safety stock and "
+            "shortfall. Use only numbers returned by the tools."
+        )
+
+    @mcp.prompt(title="Can this order ship?")
+    def order_fulfilment(order_no: str) -> str:
+        """Check whether a customer order can ship complete from stock at its site."""
+        return (
+            f"Call get_customer_order for {order_no}. If it is open, say whether it can ship "
+            "complete; for every line that cannot, give the part, ordered and available "
+            "quantity, and call list_open_purchase_orders to see if a purchase order for "
+            "that part is on the way. Use only numbers returned by the tools."
+        )
+
     @mcp.resource("ifs://schema", mime_type="text/markdown")
     def schema_overview() -> str:
         """Data model overview: entities, status values and which tool answers what."""

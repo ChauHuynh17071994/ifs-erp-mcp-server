@@ -53,7 +53,7 @@ v0.3 answers questions about one entity at a time. Planners ask cross-entity que
 - [x] Tool `get_customer_order`: one order with its lines and, per line, stock available at the order's site and whether it can ship
 - [x] Tool `inventory_shortages`: parts below safety stock per site, with open purchase order quantity, earliest planned receipt and whether the shortage is covered
 - [x] OData mapping for both new tools (IFS connector parity)
-- [ ] MCP prompts: reusable prompt templates for overdue PO review and shortage check
+- [x] MCP prompts: reusable prompt templates for overdue PO review and shortage check
 - [ ] `ifs-erp-mcp-audit` CLI: summary of the audit log (calls per tool, error rate, p50/p95 latency)
 - [ ] Eval scenarios for the new tools; offline baseline updated, CI gate stays at 100%
 - [ ] README and schema description: new tools, prompts, audit report, measured numbers

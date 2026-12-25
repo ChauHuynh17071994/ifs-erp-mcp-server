@@ -99,3 +99,28 @@ async def test_inventory_shortages_over_mcp(server):
         result = await client.call_tool("inventory_shortages", {"as_of": "2026-11-15"})
     data = _payload(result)
     assert data["count"] == 9 and data["uncovered"] == 8
+
+
+async def test_lists_prompts(server):
+    async with create_connected_server_and_client_session(server) as client:
+        prompts = {p.name: p for p in (await client.list_prompts()).prompts}
+    assert set(prompts) == {"overdue_po_review", "shortage_check", "order_fulfilment"}
+    assert [a.name for a in prompts["order_fulfilment"].arguments] == ["order_no"]
+    assert prompts["order_fulfilment"].arguments[0].required is True
+    assert prompts["shortage_check"].arguments[0].required is False
+
+
+async def test_prompt_names_only_registered_tools(server):
+    async with create_connected_server_and_client_session(server) as client:
+        tool_names = {t.name for t in (await client.list_tools()).tools}
+        got = await client.get_prompt("overdue_po_review", {"as_of": "2026-11-15"})
+    text = got.messages[0].content.text
+    assert "as of 2026-11-15" in text
+    named = {name for name in tool_names if name in text}
+    assert named == {"list_open_purchase_orders", "supplier_performance", "inventory_shortages"}
+
+
+async def test_order_prompt_includes_the_order_number(server):
+    async with create_connected_server_and_client_session(server) as client:
+        got = await client.get_prompt("order_fulfilment", {"order_no": "CO-00049"})
+    assert "get_customer_order for CO-00049" in got.messages[0].content.text
