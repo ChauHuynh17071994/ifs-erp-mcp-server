@@ -70,5 +70,5 @@ A real deployment serves more than one kind of user: a buyer should not see sale
 - [x] `ifs-erp-mcp-audit`: denied calls and cache hit rate in the summary
 - [x] Server CLI: `--role`, `--transport stdio|streamable-http`
 - [x] Eval scenarios for the purchase order tool and paging; offline baseline stays at 100%
-- [ ] README and schema description for v0.5 with measured numbers
+- [x] README and schema description for v0.5 with measured numbers
 - [ ] Release 0.5.0: version bump and changelog

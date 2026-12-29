@@ -35,3 +35,6 @@ All data is fictional demo data. Every tool is read-only.
 - `get_purchase_order` gives `days_late` per line: arrival minus planned receipt date once
   received, `as_of` minus planned receipt date while open.
 - Results are capped (`limit`, max 200 rows); `truncated: true` means more rows exist.
+  For `search_customer_orders` and `list_open_purchase_orders`, call again with the same
+  filters and `cursor` set to the returned `next_cursor` to get the next page.
+- Which tools exist depends on the user's role; a tool you cannot see is not available.
