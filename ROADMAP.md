@@ -71,4 +71,4 @@ A real deployment serves more than one kind of user: a buyer should not see sale
 - [x] Server CLI: `--role`, `--transport stdio|streamable-http`
 - [x] Eval scenarios for the purchase order tool and paging; offline baseline stays at 100%
 - [x] README and schema description for v0.5 with measured numbers
-- [ ] Release 0.5.0: version bump and changelog
+- [x] Release 0.5.0: version bump and changelog

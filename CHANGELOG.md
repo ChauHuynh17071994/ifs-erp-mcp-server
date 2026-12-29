@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0 - 2026-12-29
+
+Access control, paging and caching.
+
+- Roles (`IFS_MCP_ROLE` / `--role`: `admin`, `planner`, `buyer`, `sales`): only the
+  role's tools are registered, prompts that need other tools are hidden, and a direct
+  call to another tool is refused and audited as `denied`. Default `admin` keeps every tool.
+- Cursor paging for `search_customer_orders` and `list_open_purchase_orders`
+  (`cursor` in, `next_cursor` out), bound to the filters; `LIMIT/OFFSET` on the demo,
+  `$top/$skip` on IFS Cloud. Open PO lines now sort by line number as a final tiebreaker.
+- `get_purchase_order`: one PO with its lines, `received`, `days_late` and `overdue` per
+  line, on both connectors.
+- Optional TTL result cache in the tool runner (`IFS_MCP_CACHE_TTL`, off by default);
+  hits are audited with `cached: true`.
+- `ifs-erp-mcp-audit` reports denied calls and the cache hit rate.
+- Command line: `--role`, `--db`, `--transport stdio|streamable-http`, `--host`, `--port`.
+- 3 new eval scenarios (22 in total); offline baseline 22/22.
+
 ## 0.4.0 - 2026-12-25
 
 Order fulfilment and shortages.
