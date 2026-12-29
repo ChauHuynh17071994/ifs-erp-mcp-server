@@ -1,5 +1,8 @@
 """Summarise the JSONL audit log: calls per tool, failure rates and latency percentiles.
 
+Calls refused by the role policy count as ``denied``; successful calls answered from the
+result cache count towards the cache hit rate (hits / successful calls).
+
 Usage: ``ifs-erp-mcp-audit logs/audit.jsonl [--since 2026-11-15] [--json]``
 
 The audit log never holds results, so neither does the report: it is safe to paste into
@@ -18,7 +21,11 @@ from typing import Any
 
 from .audit import DEFAULT_AUDIT_LOG, AuditLog
 
-STATUSES = ("ok", "invalid_input", "upstream_error", "error")
+STATUSES = ("ok", "invalid_input", "upstream_error", "denied", "error")
+
+
+def _hit_rate(cached: int, ok: int) -> float:
+    return round(cached / ok, 3) if ok else 0.0
 
 
 def percentile(values: list[float], q: float) -> float:
@@ -40,12 +47,15 @@ def summarise(entries: list[dict[str, Any]], since: str | None = None) -> dict[s
         status = Counter(e["status"] for e in calls)
         latency = [e["duration_ms"] for e in calls]
         rows = [e["rows"] for e in calls if e.get("rows") is not None]
+        cached = sum(1 for e in calls if e.get("cached"))
         tools.append(
             {
                 "tool": name,
                 "calls": len(calls),
                 **{s: status.get(s, 0) for s in STATUSES},
                 "failure_rate": round(1 - status.get("ok", 0) / len(calls), 3),
+                "cached": cached,
+                "cache_hit_rate": _hit_rate(cached, status.get("ok", 0)),
                 "p50_ms": round(percentile(latency, 50), 2),
                 "p95_ms": round(percentile(latency, 95), 2),
                 "avg_rows": round(sum(rows) / len(rows), 1) if rows else None,
@@ -53,10 +63,13 @@ def summarise(entries: list[dict[str, Any]], since: str | None = None) -> dict[s
         )
     total = len(entries)
     ok = sum(t["ok"] for t in tools)
+    cached = sum(t["cached"] for t in tools)
     return {
         "since": since,
         "calls": total,
         "failure_rate": round(1 - ok / total, 3) if total else 0.0,
+        "denied": sum(t["denied"] for t in tools),
+        "cache_hit_rate": _hit_rate(cached, ok),
         "first": min((e["ts"] for e in entries), default=None),
         "last": max((e["ts"] for e in entries), default=None),
         "tools": tools,
@@ -68,18 +81,20 @@ def to_markdown(report: dict[str, Any]) -> str:
     if report["calls"]:
         head += f", {report['first']} to {report['last']}"
         head += f", failure rate {report['failure_rate']:.1%}"
+        head += f", {report['denied']} denied, cache hit rate {report['cache_hit_rate']:.1%}"
     lines = [
         head,
         "",
-        "| Tool | Calls | ok | invalid input | upstream error | error | p50 ms | p95 ms "
-        "| avg rows |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Tool | Calls | ok | invalid input | upstream error | denied | error | cached "
+        "| p50 ms | p95 ms | avg rows |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for t in report["tools"]:
         rows = "-" if t["avg_rows"] is None else f"{t['avg_rows']:g}"
         lines.append(
             f"| `{t['tool']}` | {t['calls']} | {t['ok']} | {t['invalid_input']} | "
-            f"{t['upstream_error']} | {t['error']} | {t['p50_ms']:g} | {t['p95_ms']:g} | {rows} |"
+            f"{t['upstream_error']} | {t['denied']} | {t['error']} | {t['cached']} | "
+            f"{t['p50_ms']:g} | {t['p95_ms']:g} | {rows} |"
         )
     return "\n".join(lines) + "\n"
 

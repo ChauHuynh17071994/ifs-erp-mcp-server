@@ -2,8 +2,10 @@ import json
 
 import pytest
 
+from ifs_erp_mcp.access import AccessPolicy
 from ifs_erp_mcp.audit import AuditLog
 from ifs_erp_mcp.audit_report import main, percentile, summarise, to_markdown
+from ifs_erp_mcp.cache import ResultCache
 from ifs_erp_mcp.connectors import DemoConnector
 from ifs_erp_mcp.server import ToolError, ToolRunner
 
@@ -76,3 +78,35 @@ def test_cli_json_and_failure_gate(real_log, capsys):
 
 def test_cli_missing_log(tmp_path):
     assert main([str(tmp_path / "missing.jsonl")]) == 2
+
+
+def test_denied_and_cached_calls_are_reported():
+    entries = [
+        _entry("get_inventory_level", "ok", 2.0, rows=1),
+        {**_entry("get_inventory_level", "ok", 0.1, rows=1), "cached": True},
+        {**_entry("get_inventory_level", "ok", 0.1, rows=1), "cached": True},
+        _entry("supplier_performance", "denied", 0.1),
+    ]
+    report = summarise(entries)
+    assert report["denied"] == 1 and report["failure_rate"] == 0.25
+    assert report["cache_hit_rate"] == 0.667
+    inv, sup = report["tools"]
+    assert (inv["cached"], inv["cache_hit_rate"]) == (2, 0.667)
+    assert (sup["denied"], sup["cache_hit_rate"]) == (1, 0.0)
+    md = to_markdown(report)
+    assert "1 denied, cache hit rate 66.7%" in md
+    assert "| `supplier_performance` | 1 | 0 | 0 | 0 | 1 | 0 | 0 |" in md
+
+
+def test_report_from_a_real_runner_with_role_and_cache(demo_db, tmp_path):
+    audit = AuditLog(tmp_path / "audit.jsonl")
+    runner = ToolRunner(
+        DemoConnector(demo_db), audit, AccessPolicy.for_role("buyer"), ResultCache(60)
+    )
+    for _ in range(3):
+        runner.run("get_purchase_order", order_no="PO-00025", as_of="2026-11-15")
+    with pytest.raises(ToolError):
+        runner.run("search_customer_orders")
+    report = summarise(audit.entries())
+    assert report["calls"] == 4 and report["denied"] == 1
+    assert report["cache_hit_rate"] == 0.667
