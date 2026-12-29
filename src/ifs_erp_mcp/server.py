@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from . import guardrails, tools
 from .access import AccessDenied, AccessPolicy
 from .audit import AuditLog, count_rows
+from .cache import ResultCache
 from .connectors import Connector, create_connector
 from .odata.client import ODataError
 from .schema import schema_description, schema_sql
@@ -30,11 +31,16 @@ class ToolError(ValueError):
 
 class ToolRunner:
     def __init__(
-        self, connector: Connector, audit: AuditLog, policy: AccessPolicy | None = None
+        self,
+        connector: Connector,
+        audit: AuditLog,
+        policy: AccessPolicy | None = None,
+        cache: ResultCache | None = None,
     ) -> None:
         self.connector = connector
         self.audit = audit
         self.policy = policy or AccessPolicy.for_role("admin")
+        self.cache = cache if cache is not None else ResultCache()
 
     def run(self, name: str, **kwargs: Any) -> dict[str, Any]:
         start = time.perf_counter()
@@ -43,6 +49,9 @@ class ToolRunner:
         except AccessDenied as exc:
             self._log(name, kwargs, start, status="denied", error=self.policy.role)
             raise ToolError(str(exc)) from exc
+        if (cached := self.cache.get(name, kwargs)) is not None:
+            self._log(name, kwargs, start, status="ok", rows=count_rows(cached), cached=True)
+            return cached
         try:
             result = guardrails.apply(name, getattr(self.connector, name)(**kwargs))
         except ValidationError as exc:
@@ -57,6 +66,7 @@ class ToolRunner:
         except Exception as exc:
             self._log(name, kwargs, start, status="error", error=type(exc).__name__)
             raise
+        self.cache.put(name, kwargs, result)
         self._log(name, kwargs, start, status="ok", rows=count_rows(result))
         return result
 
@@ -82,6 +92,7 @@ def build_server(
             connector or create_connector(db_path=db_path),
             AuditLog(audit_path),
             AccessPolicy.for_role(role),
+            ResultCache.from_env(),
         )
     policy = runner.policy
     mcp = FastMCP("ifs-erp")

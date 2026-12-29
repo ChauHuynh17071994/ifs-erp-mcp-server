@@ -37,6 +37,7 @@ class AuditLog:
         duration_ms: float,
         rows: int | None = None,
         error: str | None = None,
+        cached: bool = False,
     ) -> dict[str, Any]:
         entry = {
             "ts": datetime.now(UTC).isoformat(timespec="milliseconds"),
@@ -49,6 +50,8 @@ class AuditLog:
         }
         if error:
             entry["error"] = error
+        if cached:
+            entry["cached"] = True
         line = json.dumps(entry, ensure_ascii=False, default=str)
         with self._lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
