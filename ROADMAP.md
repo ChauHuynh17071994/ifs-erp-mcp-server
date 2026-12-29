@@ -58,3 +58,17 @@ v0.3 answers questions about one entity at a time. Planners ask cross-entity que
 - [x] Eval scenarios for the new tools; offline baseline updated, CI gate stays at 100%
 - [x] README and schema description: new tools, prompts, audit report, measured numbers
 - [x] Release 0.4.0: version bump and changelog
+
+## v0.5 — access control, paging and caching
+A real deployment serves more than one kind of user: a buyer should not see sales order values, a sales rep does not need supplier performance. Result sets also grow past one page, and agents repeat the same lookups within a conversation.
+- [ ] Roles: `IFS_MCP_ROLE` (planner, buyer, sales, admin) decides which tools are registered; the runner refuses others and audits them as `denied`
+- [ ] Cursor paging for `search_customer_orders` and `list_open_purchase_orders` on the demo connector (`cursor` in, `next_cursor` out, bound to the filters)
+- [ ] Cursor paging on the IFS OData connector (`$skip`)
+- [ ] Tool `get_purchase_order`: one purchase order with its lines, received/open state and days late per line
+- [ ] OData mapping for `get_purchase_order`
+- [ ] Result cache in the runner with a TTL (`IFS_MCP_CACHE_TTL`, off by default); cache hits audited
+- [ ] `ifs-erp-mcp-audit`: denied calls and cache hit rate in the summary
+- [ ] Server CLI: `--role`, `--transport stdio|streamable-http`
+- [ ] Eval scenarios for the purchase order tool and paging; offline baseline stays at 100%
+- [ ] README and schema description for v0.5 with measured numbers
+- [ ] Release 0.5.0: version bump and changelog
