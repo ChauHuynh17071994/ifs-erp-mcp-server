@@ -16,6 +16,8 @@ from .server import ToolRunner
 
 _PART = re.compile(r"\b([A-Z]{1,4}-\d{1,6})\b")
 _ORDER = re.compile(r"\b(CO-\d{1,6})\b")
+_PO = re.compile(r"\b(PO-\d{1,6})\b")
+_PAGE = re.compile(r"\b(\d{1,3}) at a time\b")
 _SITE = re.compile(r"\b(HEL1|TMP1|STO1)\b")
 _DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 _MONTHS = {"october 2026": ("2026-10-01", "2026-10-31")}
@@ -43,6 +45,18 @@ class ScriptedAgent:
         name = next((n for n in _NAMES if n.lower() in q), None)
         date = _DATE.search(question)
         as_of = date.group(1) if date else None
+
+        if po := _PO.search(question):
+            args = {"order_no": po.group(1)} | ({"as_of": as_of} if as_of else {})
+            res = call("get_purchase_order", **args)
+            if not res["found"]:
+                return calls, f"Purchase order {po.group(1)} not found."
+            parts = []
+            for ln in res["lines"]:
+                state = f"received {ln['arrival_date']}" if ln["received"] else "not received"
+                parts.append(f"line {ln['line_no']} {ln['part_no']}: {state}, "
+                             f"{ln['days_late']} days late")  # fmt: skip
+            return calls, f"{res['order_no']} ({res['status']}): " + "; ".join(parts) + "."
 
         if order := _ORDER.search(question):
             res = call("get_customer_order", order_no=order.group(1))
@@ -124,6 +138,18 @@ class ScriptedAgent:
                 f"{pick['supplier_name']} ({pick['supplier_id']}): "
                 f"{round(pick['on_time_rate'] * 100)}% on time."
             )
+
+        if page := _PAGE.search(q):
+            size = int(page.group(1))
+            orders, cursor = [], None
+            while True:
+                res = call("search_customer_orders", limit=size,
+                           **({"cursor": cursor} if cursor else {}))  # fmt: skip
+                orders += res["orders"]
+                if not (cursor := res["next_cursor"]):
+                    break
+            last = orders[-1]["order_no"] if orders else "none"
+            return calls, f"{len(orders)} orders over {len(calls)} pages. Last: {last}."
 
         args: dict[str, Any] = {"limit": 200}
         if status := next((s for s in _STATUSES if s.lower() in q), None):

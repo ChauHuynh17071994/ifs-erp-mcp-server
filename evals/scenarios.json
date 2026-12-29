@@ -5,119 +5,354 @@
     {
       "id": "inv-gearbox-total",
       "question": "How many Gearbox GB-12 (part P-104) units do we have available across all sites?",
-      "expected_calls": [{"tool": "get_inventory_level", "args": {"part_no": "P-104"}}],
-      "answer_facts": ["29"]
+      "expected_calls": [
+        {
+          "tool": "get_inventory_level",
+          "args": {
+            "part_no": "P-104"
+          }
+        }
+      ],
+      "answer_facts": [
+        "29"
+      ]
     },
     {
       "id": "inv-gearbox-helsinki",
       "question": "How many P-104 gearboxes are available in Helsinki (site HEL1)?",
-      "expected_calls": [{"tool": "get_inventory_level", "args": {"part_no": "P-104", "site": "HEL1"}}],
-      "answer_facts": ["7"]
+      "expected_calls": [
+        {
+          "tool": "get_inventory_level",
+          "args": {
+            "part_no": "P-104",
+            "site": "HEL1"
+          }
+        }
+      ],
+      "answer_facts": [
+        "7"
+      ]
     },
     {
       "id": "inv-bearing-below-safety",
       "question": "Is ball bearing P-101 below safety stock anywhere? Which site?",
-      "expected_calls": [{"tool": "get_inventory_level", "args": {"part_no": "P-101"}}],
-      "answer_facts": ["TMP1", "113"]
+      "expected_calls": [
+        {
+          "tool": "get_inventory_level",
+          "args": {
+            "part_no": "P-101"
+          }
+        }
+      ],
+      "answer_facts": [
+        "TMP1",
+        "113"
+      ]
     },
     {
       "id": "co-invoiced-count",
       "question": "How many customer orders are in status Invoiced?",
-      "expected_calls": [{"tool": "search_customer_orders", "args": {"status": "Invoiced"}}],
-      "answer_facts": ["9"]
+      "expected_calls": [
+        {
+          "tool": "search_customer_orders",
+          "args": {
+            "status": "Invoiced"
+          }
+        }
+      ],
+      "answer_facts": [
+        "9"
+      ]
     },
     {
       "id": "co-released-count",
       "question": "How many customer orders are currently Released?",
-      "expected_calls": [{"tool": "search_customer_orders", "args": {"status": "Released"}}],
-      "answer_facts": ["8"]
+      "expected_calls": [
+        {
+          "tool": "search_customer_orders",
+          "args": {
+            "status": "Released"
+          }
+        }
+      ],
+      "answer_facts": [
+        "8"
+      ]
     },
     {
       "id": "co-aurora-count",
       "question": "How many orders has Aurora Energy placed with us?",
-      "expected_calls": [{"tool": "search_customer_orders", "args": {"customer": "Aurora"}}],
-      "answer_facts": ["5"]
+      "expected_calls": [
+        {
+          "tool": "search_customer_orders",
+          "args": {
+            "customer": "Aurora"
+          }
+        }
+      ],
+      "answer_facts": [
+        "5"
+      ]
     },
     {
       "id": "co-aurora-latest",
       "question": "What is the latest order from Aurora Energy Oy and what is it worth?",
-      "expected_calls": [{"tool": "search_customer_orders", "args": {"customer": "Aurora"}}],
-      "answer_facts": ["CO-00049", "38464.26"]
+      "expected_calls": [
+        {
+          "tool": "search_customer_orders",
+          "args": {
+            "customer": "Aurora"
+          }
+        }
+      ],
+      "answer_facts": [
+        "CO-00049",
+        "38464.26"
+      ]
     },
     {
       "id": "co-october-count",
       "question": "How many customer orders were entered in October 2026?",
-      "expected_calls": [{"tool": "search_customer_orders", "args": {"date_from": "2026-10-01", "date_to": "2026-10-31"}}],
-      "answer_facts": ["12"]
+      "expected_calls": [
+        {
+          "tool": "search_customer_orders",
+          "args": {
+            "date_from": "2026-10-01",
+            "date_to": "2026-10-31"
+          }
+        }
+      ],
+      "answer_facts": [
+        "12"
+      ]
     },
     {
       "id": "po-overdue-count",
       "question": "As of 2026-11-15, how many purchase order lines are overdue?",
-      "expected_calls": [{"tool": "list_open_purchase_orders", "args": {"overdue_only": true, "as_of": "2026-11-15"}}],
-      "answer_facts": ["5"]
+      "expected_calls": [
+        {
+          "tool": "list_open_purchase_orders",
+          "args": {
+            "overdue_only": true,
+            "as_of": "2026-11-15"
+          }
+        }
+      ],
+      "answer_facts": [
+        "5"
+      ]
     },
     {
       "id": "po-most-overdue",
       "question": "As of 2026-11-15, which purchase order is the most overdue and by how many days?",
-      "expected_calls": [{"tool": "list_open_purchase_orders", "args": {"overdue_only": true, "as_of": "2026-11-15"}}],
-      "answer_facts": ["PO-00025", "127"]
+      "expected_calls": [
+        {
+          "tool": "list_open_purchase_orders",
+          "args": {
+            "overdue_only": true,
+            "as_of": "2026-11-15"
+          }
+        }
+      ],
+      "answer_facts": [
+        "PO-00025",
+        "127"
+      ]
     },
     {
       "id": "po-open-hydraulix",
       "question": "How many open purchase order lines do we have with Hydraulix as of 2026-11-15?",
-      "expected_calls": [{"tool": "list_open_purchase_orders", "args": {"supplier": "Hydraulix", "as_of": "2026-11-15"}}],
-      "answer_facts": ["1"]
+      "expected_calls": [
+        {
+          "tool": "list_open_purchase_orders",
+          "args": {
+            "supplier": "Hydraulix",
+            "as_of": "2026-11-15"
+          }
+        }
+      ],
+      "answer_facts": [
+        "1"
+      ]
     },
     {
       "id": "sup-worst",
       "question": "Which supplier has the worst on-time delivery rate?",
-      "expected_calls": [{"tool": "supplier_performance", "args": {}}],
-      "answer_facts": ["Hydraulix", "57"]
+      "expected_calls": [
+        {
+          "tool": "supplier_performance",
+          "args": {}
+        }
+      ],
+      "answer_facts": [
+        "Hydraulix",
+        "57"
+      ]
     },
     {
       "id": "sup-steelworks-rate",
       "question": "What is Steelworks Finland's on-time delivery rate?",
-      "expected_calls": [{"tool": "supplier_performance", "args": {"supplier": "Steelworks"}}],
-      "answer_facts": ["71"]
+      "expected_calls": [
+        {
+          "tool": "supplier_performance",
+          "args": {
+            "supplier": "Steelworks"
+          }
+        }
+      ],
+      "answer_facts": [
+        "71"
+      ]
     },
     {
       "id": "multi-overdue-supplier-reliability",
       "question": "As of 2026-11-15, which supplier owns the most overdue PO line, and how reliable is that supplier?",
       "expected_calls": [
-        {"tool": "list_open_purchase_orders", "args": {"overdue_only": true, "as_of": "2026-11-15"}},
-        {"tool": "supplier_performance", "args": {"supplier": "S2004"}}
+        {
+          "tool": "list_open_purchase_orders",
+          "args": {
+            "overdue_only": true,
+            "as_of": "2026-11-15"
+          }
+        },
+        {
+          "tool": "supplier_performance",
+          "args": {
+            "supplier": "S2004"
+          }
+        }
       ],
-      "answer_facts": ["S2004", "100"]
+      "answer_facts": [
+        "S2004",
+        "100"
+      ]
     },
     {
       "id": "ord-co3-ship",
       "question": "Can customer order CO-00003 ship complete from stock at its site? If not, which part is short and how many are available?",
-      "expected_calls": [{"tool": "get_customer_order", "args": {"order_no": "CO-00003"}}],
-      "answer_facts": ["P-102", "19"]
+      "expected_calls": [
+        {
+          "tool": "get_customer_order",
+          "args": {
+            "order_no": "CO-00003"
+          }
+        }
+      ],
+      "answer_facts": [
+        "P-102",
+        "19"
+      ]
     },
     {
       "id": "ord-co49-blocked-lines",
       "question": "Which parts on Aurora's order CO-00049 cannot ship from stock?",
-      "expected_calls": [{"tool": "get_customer_order", "args": {"order_no": "CO-00049"}}],
-      "answer_facts": ["P-104", "P-102"]
+      "expected_calls": [
+        {
+          "tool": "get_customer_order",
+          "args": {
+            "order_no": "CO-00049"
+          }
+        }
+      ],
+      "answer_facts": [
+        "P-104",
+        "P-102"
+      ]
     },
     {
       "id": "short-uncovered-count",
       "question": "As of 2026-11-15, how many parts are below safety stock with no open purchase order to cover the shortage?",
-      "expected_calls": [{"tool": "inventory_shortages", "args": {"as_of": "2026-11-15"}}],
-      "answer_facts": ["8"]
+      "expected_calls": [
+        {
+          "tool": "inventory_shortages",
+          "args": {
+            "as_of": "2026-11-15"
+          }
+        }
+      ],
+      "answer_facts": [
+        "8"
+      ]
     },
     {
       "id": "short-largest",
       "question": "Which part has the largest shortfall against safety stock, at which site, and by how much?",
-      "expected_calls": [{"tool": "inventory_shortages", "args": {}}],
-      "answer_facts": ["P-101", "TMP1", "87"]
+      "expected_calls": [
+        {
+          "tool": "inventory_shortages",
+          "args": {}
+        }
+      ],
+      "answer_facts": [
+        "P-101",
+        "TMP1",
+        "87"
+      ]
     },
     {
       "id": "short-sto1-overdue-cover",
       "question": "As of 2026-11-15, which shortage at site STO1 is only covered by a purchase order that is already late, and when was it planned to arrive?",
-      "expected_calls": [{"tool": "inventory_shortages", "args": {"site": "STO1", "as_of": "2026-11-15"}}],
-      "answer_facts": ["P-103", "2026-07-11"]
+      "expected_calls": [
+        {
+          "tool": "inventory_shortages",
+          "args": {
+            "site": "STO1",
+            "as_of": "2026-11-15"
+          }
+        }
+      ],
+      "answer_facts": [
+        "P-103",
+        "2026-07-11"
+      ]
+    },
+    {
+      "id": "po-detail-overdue",
+      "question": "As of 2026-11-15, has purchase order PO-00025 arrived yet, which part is on it and how many days late is it?",
+      "expected_calls": [
+        {
+          "tool": "get_purchase_order",
+          "args": {
+            "order_no": "PO-00025",
+            "as_of": "2026-11-15"
+          }
+        }
+      ],
+      "answer_facts": [
+        "P-103",
+        "127"
+      ]
+    },
+    {
+      "id": "po-detail-received",
+      "question": "Which part was on purchase order PO-00005, when did it arrive, and how many days late was it?",
+      "expected_calls": [
+        {
+          "tool": "get_purchase_order",
+          "args": {
+            "order_no": "PO-00005"
+          }
+        }
+      ],
+      "answer_facts": [
+        "P-107",
+        "2026-10-08"
+      ]
+    },
+    {
+      "id": "ord-paged-all",
+      "question": "Page through all customer orders 10 at a time. How many orders are there in total, and which order comes last?",
+      "expected_calls": [
+        {
+          "tool": "search_customer_orders",
+          "args": {
+            "limit": 10
+          }
+        }
+      ],
+      "answer_facts": [
+        "CO-00020"
+      ]
     }
   ]
 }

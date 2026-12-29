@@ -70,3 +70,24 @@ def test_shortages(db):
     assert [(r["part_no"], r["site"], r["receipt_overdue"]) for r in covered] == [
         ("P-103", "STO1", True)
     ]
+
+
+def test_overdue_purchase_order_detail(db):
+    po = tools.get_purchase_order(db, order_no="PO-00025", as_of=AS_OF)
+    (line,) = po["lines"]
+    assert (line["part_no"], line["received"], line["days_late"]) == ("P-103", False, 127)
+
+
+def test_received_purchase_order_detail(db):
+    (line,) = tools.get_purchase_order(db, order_no="PO-00005")["lines"]
+    assert (line["arrival_date"], line["days_late"]) == ("2026-10-08", 7)
+
+
+def test_paging_through_all_orders(db):
+    orders, cursor = [], None
+    while True:
+        res = tools.search_customer_orders(db, limit=10, cursor=cursor)
+        orders += res["orders"]
+        if not (cursor := res["next_cursor"]):
+            break
+    assert len(orders) == 60 and orders[-1]["order_no"] == "CO-00020"

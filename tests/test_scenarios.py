@@ -38,6 +38,7 @@ def test_scenario_set_is_well_formed():
         "supplier_performance",
         "get_customer_order",
         "inventory_shortages",
+        "get_purchase_order",
     }
 
 
@@ -48,7 +49,12 @@ def test_expected_calls_yield_answer_facts(scenario, conn):
         args = dict(call.args)
         if call.tool in ("search_customer_orders", "list_open_purchase_orders"):
             args.setdefault("limit", 200)
-        outputs.append(_as_text(apply(call.tool, getattr(conn, call.tool)(**args))))
+        while True:  # a paged expected call means walking every page
+            result = apply(call.tool, getattr(conn, call.tool)(**args))
+            outputs.append(_as_text(result))
+            if not result.get("next_cursor"):
+                break
+            args["cursor"] = result["next_cursor"]
     combined = " ".join(outputs)
     for fact in scenario.answer_facts:
         assert fact.lower() in combined, f"{scenario.id}: {fact!r} not in tool output"
