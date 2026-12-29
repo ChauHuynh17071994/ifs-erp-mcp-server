@@ -15,6 +15,7 @@ from mcp.types import ToolAnnotations
 from pydantic import ValidationError
 
 from . import guardrails, tools
+from .access import AccessDenied, AccessPolicy
 from .audit import AuditLog, count_rows
 from .connectors import Connector, create_connector
 from .odata.client import ODataError
@@ -28,12 +29,20 @@ class ToolError(ValueError):
 
 
 class ToolRunner:
-    def __init__(self, connector: Connector, audit: AuditLog) -> None:
+    def __init__(
+        self, connector: Connector, audit: AuditLog, policy: AccessPolicy | None = None
+    ) -> None:
         self.connector = connector
         self.audit = audit
+        self.policy = policy or AccessPolicy.for_role("admin")
 
     def run(self, name: str, **kwargs: Any) -> dict[str, Any]:
         start = time.perf_counter()
+        try:
+            self.policy.check(name)
+        except AccessDenied as exc:
+            self._log(name, kwargs, start, status="denied", error=self.policy.role)
+            raise ToolError(str(exc)) from exc
         try:
             result = guardrails.apply(name, getattr(self.connector, name)(**kwargs))
         except ValidationError as exc:
@@ -60,17 +69,40 @@ def build_server(
     audit_path: str | Path | None = None,
     connector: Connector | None = None,
     runner: ToolRunner | None = None,
+    role: str | None = None,
 ) -> FastMCP:
     """Build the FastMCP server.
 
     Pass ``runner`` to reuse an existing :class:`ToolRunner` (and its audit log), e.g. when
-    the eval harness drives an LLM agent through a real MCP session.
+    the eval harness drives an LLM agent through a real MCP session. ``role`` (or
+    ``IFS_MCP_ROLE``) selects which tools and prompts are registered; see :mod:`.access`.
     """
     if runner is None:
-        runner = ToolRunner(connector or create_connector(db_path=db_path), AuditLog(audit_path))
+        runner = ToolRunner(
+            connector or create_connector(db_path=db_path),
+            AuditLog(audit_path),
+            AccessPolicy.for_role(role),
+        )
+    policy = runner.policy
     mcp = FastMCP("ifs-erp")
 
-    @mcp.tool(annotations=READ_ONLY)
+    def tool(fn):
+        """Register ``fn`` as a read-only tool if the role allows it."""
+        if policy.allows(fn.__name__):
+            mcp.tool(annotations=READ_ONLY)(fn)
+        return fn
+
+    def prompt(title: str, uses: tuple[str, ...]):
+        """Register a prompt only when the role can call every tool it relies on."""
+
+        def register(fn):
+            if policy.allows_all(uses):
+                mcp.prompt(title=title)(fn)
+            return fn
+
+        return register
+
+    @tool
     def search_customer_orders(
         customer: str | None = None,
         status: str | None = None,
@@ -93,7 +125,7 @@ def build_server(
             limit=limit,
         )
 
-    @mcp.tool(annotations=READ_ONLY)
+    @tool
     def get_inventory_level(part_no: str, site: str | None = None) -> dict[str, Any]:
         """Get the inventory level of a part (e.g. P-101), per site or for one site
         (HEL1, TMP1, STO1). Returns on-hand, reserved and available quantity and whether
@@ -101,7 +133,7 @@ def build_server(
         """
         return runner.run("get_inventory_level", part_no=part_no, site=site)
 
-    @mcp.tool(annotations=READ_ONLY)
+    @tool
     def list_open_purchase_orders(
         supplier: str | None = None,
         overdue_only: bool = False,
@@ -121,7 +153,7 @@ def build_server(
             limit=limit,
         )
 
-    @mcp.tool(annotations=READ_ONLY)
+    @tool
     def supplier_performance(
         supplier: str | None = None,
         date_from: str | None = None,
@@ -139,7 +171,7 @@ def build_server(
             date_to=date_to,
         )
 
-    @mcp.tool(annotations=READ_ONLY)
+    @tool
     def get_customer_order(order_no: str) -> dict[str, Any]:
         """Get one customer order (e.g. CO-00049) with its lines.
 
@@ -149,7 +181,7 @@ def build_server(
         """
         return runner.run("get_customer_order", order_no=order_no)
 
-    @mcp.tool(annotations=READ_ONLY)
+    @tool
     def inventory_shortages(
         site: str | None = None,
         as_of: str | None = None,
@@ -166,7 +198,10 @@ def build_server(
         """
         return runner.run("inventory_shortages", site=site, as_of=as_of, limit=limit)
 
-    @mcp.prompt(title="Overdue purchase order review")
+    @prompt(
+        "Overdue purchase order review",
+        uses=("list_open_purchase_orders", "supplier_performance", "inventory_shortages"),
+    )
     def overdue_po_review(as_of: str | None = None) -> str:
         """Review overdue purchase order lines and the reliability of their suppliers."""
         day = f"as of {as_of}" if as_of else "as of today"
@@ -179,7 +214,7 @@ def build_server(
             "to chase first and why. Use only numbers returned by the tools."
         )
 
-    @mcp.prompt(title="Shortage check")
+    @prompt("Shortage check", uses=("inventory_shortages",))
     def shortage_check(site: str | None = None) -> str:
         """Find parts below safety stock and say which ones no purchase order will fix."""
         where = f"at site {site}" if site else "across all sites"
@@ -190,7 +225,7 @@ def build_server(
             "shortfall. Use only numbers returned by the tools."
         )
 
-    @mcp.prompt(title="Can this order ship?")
+    @prompt("Can this order ship?", uses=("get_customer_order", "list_open_purchase_orders"))
     def order_fulfilment(order_no: str) -> str:
         """Check whether a customer order can ship complete from stock at its site."""
         return (

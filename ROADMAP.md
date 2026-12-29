@@ -61,7 +61,7 @@ v0.3 answers questions about one entity at a time. Planners ask cross-entity que
 
 ## v0.5 — access control, paging and caching
 A real deployment serves more than one kind of user: a buyer should not see sales order values, a sales rep does not need supplier performance. Result sets also grow past one page, and agents repeat the same lookups within a conversation.
-- [ ] Roles: `IFS_MCP_ROLE` (planner, buyer, sales, admin) decides which tools are registered; the runner refuses others and audits them as `denied`
+- [x] Roles: `IFS_MCP_ROLE` (planner, buyer, sales, admin) decides which tools are registered; the runner refuses others and audits them as `denied`
 - [ ] Cursor paging for `search_customer_orders` and `list_open_purchase_orders` on the demo connector (`cursor` in, `next_cursor` out, bound to the filters)
 - [ ] Cursor paging on the IFS OData connector (`$skip`)
 - [ ] Tool `get_purchase_order`: one purchase order with its lines, received/open state and days late per line
