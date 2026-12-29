@@ -37,6 +37,8 @@ class Connector(Protocol):
 
     def inventory_shortages(self, **kwargs: Any) -> dict[str, Any]: ...
 
+    def get_purchase_order(self, **kwargs: Any) -> dict[str, Any]: ...
+
     def close(self) -> None: ...
 
 
@@ -102,6 +104,9 @@ class IfsODataConnector:
 
     def inventory_shortages(self, **kwargs: Any) -> dict[str, Any]:
         return mapping.inventory_shortages(self.client, **kwargs)
+
+    def get_purchase_order(self, **kwargs: Any) -> dict[str, Any]:
+        return mapping.get_purchase_order(self.client, **kwargs)
 
     def close(self) -> None:
         self.client.close()

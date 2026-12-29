@@ -18,11 +18,12 @@ from ..models import (
     InventoryLevelInput,
     InventoryShortagesInput,
     OpenPurchaseOrdersInput,
+    PurchaseOrderInput,
     SearchCustomerOrdersInput,
     SupplierPerformanceInput,
 )
 from ..paging import page as paged
-from ..tools import summarise_order, summarise_shortages
+from ..tools import summarise_order, summarise_purchase_order, summarise_shortages
 from .client import ODataClient
 from .query import Query, contains_clause, eq, order
 
@@ -31,6 +32,7 @@ PROJECTIONS: dict[str, tuple[str, str]] = {
     "customer_order_line": ("CustomerOrderHandling", "CustomerOrderLineSet"),
     "inventory_part": ("InventoryPartHandling", "InventoryPartSet"),
     "inventory_part_in_stock": ("InventoryPartInStockHandling", "InventoryPartInStockSet"),
+    "purchase_order": ("PurchaseOrderHandling", "PurchaseOrderSet"),
     "purchase_order_line": ("PurchaseOrderHandling", "PurchaseOrderLineSet"),
 }
 
@@ -345,3 +347,54 @@ def inventory_shortages(client: ODataClient, **kwargs: Any) -> dict[str, Any]:
     if any(p.truncated for p in pages):
         out["truncated"] = True  # computed from a capped sample
     return out
+
+
+def get_purchase_order(client: ODataClient, **kwargs: Any) -> dict[str, Any]:
+    """Header from PurchaseOrderSet, lines from PurchaseOrderLineSet (same rules as demo)."""
+    args = PurchaseOrderInput(**kwargs)
+    ref = args.as_of or date.today().isoformat()
+    hq = Query(
+        select=[
+            "OrderNo", "VendorNo", "VendorName", "Contract", "Objstate", "OrderDate",
+            "CurrencyCode",
+        ],
+        top=1,
+    )  # fmt: skip
+    hq.where("OrderNo", "eq", args.order_no)
+    found = _get(client, "purchase_order", hq, max_rows=1).rows
+    if not found:
+        return {"order_no": args.order_no, "found": False, "lines": []}
+    h = found[0]
+    header = {
+        "order_no": h["OrderNo"],
+        "supplier_id": h["VendorNo"],
+        "supplier_name": h.get("VendorName"),
+        "site": h["Contract"],
+        "status": h["Objstate"],
+        "order_date": iso_date(h.get("OrderDate")),
+        "currency_code": h.get("CurrencyCode"),
+    }
+    lq = Query(
+        select=[
+            "LineNo", "PartNo", "Description", "BuyQtyDue", "BuyUnitPrice",
+            "PlannedReceiptDate", "ArrivalDate",
+        ],
+        orderby=[order("LineNo")],
+    )  # fmt: skip
+    lq.where("OrderNo", "eq", args.order_no)
+    lines = [
+        {
+            "line_no": int(r["LineNo"]),
+            "part_no": r["PartNo"],
+            "description": r.get("Description"),
+            "buy_qty_due": r["BuyQtyDue"],
+            "buy_unit_price": r["BuyUnitPrice"],
+            "line_value": round(r["BuyQtyDue"] * r["BuyUnitPrice"], 2),
+            "planned_receipt_date": iso_date(r["PlannedReceiptDate"]),
+            "arrival_date": iso_date(r.get("ArrivalDate")),
+        }
+        for r in sorted(
+            _get(client, "purchase_order_line", lq).rows, key=lambda r: int(r["LineNo"])
+        )
+    ]
+    return summarise_purchase_order(header, lines, ref)
