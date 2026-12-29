@@ -25,10 +25,13 @@ All data is fictional demo data. Every tool is read-only.
 | "Which supplier delivers on time most reliably?" | `supplier_performance` |
 | "Can order CO-00049 ship complete? Which lines are short?" | `get_customer_order` |
 | "Which parts are below safety stock, and is a purchase order on the way?" | `inventory_shortages` |
+| "What is on PO-00025, has it arrived and how late is it?" | `get_purchase_order` |
 
 ## Conventions
 - Dates are ISO `YYYY-MM-DD`. Amounts are in the order currency (EUR in the demo data).
 - `get_customer_order` checks stock at the order's site; lines for the same part share it in
   line order. `inventory_shortages` counts open PO lines for the same part and site as
   cover; `receipt_overdue` means that cover is already late.
+- `get_purchase_order` gives `days_late` per line: arrival minus planned receipt date once
+  received, `as_of` minus planned receipt date while open.
 - Results are capped (`limit`, max 200 rows); `truncated: true` means more rows exist.

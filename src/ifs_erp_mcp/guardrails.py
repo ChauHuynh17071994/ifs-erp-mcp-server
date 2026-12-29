@@ -53,6 +53,12 @@ ALLOWED_COLUMNS: dict[str, frozenset[str]] = {
             "receipt_overdue",
         }
     ),
+    "get_purchase_order": frozenset(
+        {
+            "line_no", "part_no", "description", "buy_qty_due", "buy_unit_price", "line_value",
+            "planned_receipt_date", "arrival_date", "received", "days_late", "overdue",
+        }
+    ),
 }  # fmt: skip
 
 _EMAIL = re.compile(r"\b([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b")

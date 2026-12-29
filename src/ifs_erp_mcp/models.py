@@ -123,3 +123,15 @@ class InventoryShortagesInput(_Input):
     @classmethod
     def _upper(cls, v):
         return v.upper() if isinstance(v, str) else v
+
+
+class PurchaseOrderInput(_Input):
+    order_no: str = Field(pattern=r"^PO-\d{1,6}$", description="e.g. PO-00025")
+    as_of: str | None = None
+
+    _check_as_of = field_validator("as_of")(classmethod(lambda cls, v: _iso(v)))
+
+    @field_validator("order_no", mode="before")
+    @classmethod
+    def _upper(cls, v):
+        return v.upper() if isinstance(v, str) else v

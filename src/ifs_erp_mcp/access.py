@@ -26,6 +26,7 @@ ALL_TOOLS: tuple[str, ...] = (
     "supplier_performance",
     "get_customer_order",
     "inventory_shortages",
+    "get_purchase_order",
 )
 
 ROLE_TOOLS: dict[str, frozenset[str]] = {
@@ -33,13 +34,13 @@ ROLE_TOOLS: dict[str, frozenset[str]] = {
     "planner": frozenset(
         {
             "get_inventory_level", "list_open_purchase_orders", "get_customer_order",
-            "inventory_shortages",
+            "inventory_shortages", "get_purchase_order",
         }
     ),
     "buyer": frozenset(
         {
             "get_inventory_level", "list_open_purchase_orders", "supplier_performance",
-            "inventory_shortages",
+            "inventory_shortages", "get_purchase_order",
         }
     ),
     "sales": frozenset({"search_customer_orders", "get_customer_order", "get_inventory_level"}),

@@ -14,6 +14,7 @@ EXPECTED_TOOLS = {
     "supplier_performance",
     "get_customer_order",
     "inventory_shortages",
+    "get_purchase_order",
 }
 
 

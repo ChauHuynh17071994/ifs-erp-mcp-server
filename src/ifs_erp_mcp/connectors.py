@@ -66,6 +66,9 @@ class DemoConnector:
     def inventory_shortages(self, **kwargs: Any) -> dict[str, Any]:
         return tools.inventory_shortages(self.db, **kwargs)
 
+    def get_purchase_order(self, **kwargs: Any) -> dict[str, Any]:
+        return tools.get_purchase_order(self.db, **kwargs)
+
     def close(self) -> None:
         self.db.close()
 

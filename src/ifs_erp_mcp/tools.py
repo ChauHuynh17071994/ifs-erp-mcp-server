@@ -16,6 +16,7 @@ from .models import (
     InventoryLevelInput,
     InventoryShortagesInput,
     OpenPurchaseOrdersInput,
+    PurchaseOrderInput,
     SearchCustomerOrdersInput,
     SupplierPerformanceInput,
 )
@@ -354,4 +355,69 @@ def summarise_shortages(rows: list[dict[str, Any]], ref: str, limit: int) -> dic
         "count": len(rows),
         "uncovered": sum(not r["covered"] for r in rows),
         "truncated": truncated,
+    }
+
+
+def get_purchase_order(
+    db: ReadOnlyDatabase, *, order_no: str, as_of: str | None = None
+) -> dict[str, Any]:
+    """One purchase order with its lines, whether each line is received and how late it is.
+
+    Received lines are late by ``arrival_date - planned_receipt_date``; open lines by
+    ``as_of - planned_receipt_date`` (default today). Negative values count as 0.
+    """
+    args = PurchaseOrderInput(order_no=order_no, as_of=as_of)
+    ref = _as_of(args.as_of)
+    headers = db.query(
+        """
+        SELECT po.order_no, po.supplier_id, si.name AS supplier_name, po.contract AS site,
+               po.objstate AS status, po.order_date, po.currency_code
+        FROM purchase_order po
+        JOIN supplier_info si ON si.supplier_id = po.supplier_id
+        WHERE po.order_no = ?
+        """,
+        [args.order_no],
+    )
+    if not headers:
+        return {"order_no": args.order_no, "found": False, "lines": []}
+    lines = db.query(
+        """
+        SELECT l.line_no, l.part_no, ip.description, l.buy_qty_due, l.buy_unit_price,
+               ROUND(l.buy_qty_due * l.buy_unit_price, 2) AS line_value,
+               l.planned_receipt_date, l.arrival_date
+        FROM purchase_order_line l
+        JOIN purchase_order po ON po.order_no = l.order_no
+        LEFT JOIN inventory_part ip ON ip.part_no = l.part_no AND ip.contract = po.contract
+        WHERE l.order_no = ?
+        ORDER BY l.line_no
+        """,
+        [args.order_no],
+    )
+    return summarise_purchase_order(headers[0], lines, ref)
+
+
+CLOSED_PURCHASE_ORDER_STATES = ("Closed", "Cancelled")
+
+
+def summarise_purchase_order(
+    header: dict[str, Any], lines: list[dict[str, Any]], ref: str
+) -> dict[str, Any]:
+    """Receipt state and lateness per line, shared by both connectors."""
+    cancelled = header["status"] == "Cancelled"
+    for line in lines:
+        planned = date.fromisoformat(line["planned_receipt_date"])
+        arrived = line["arrival_date"]
+        line["received"] = arrived is not None
+        until = date.fromisoformat(arrived) if arrived else date.fromisoformat(ref)
+        line["days_late"] = max((until - planned).days, 0)
+        line["overdue"] = not cancelled and arrived is None and planned.isoformat() < ref
+    return {
+        **header,
+        "found": True,
+        "as_of": ref,
+        "open": header["status"] not in CLOSED_PURCHASE_ORDER_STATES,
+        "order_value": round(sum(line["line_value"] for line in lines), 2),
+        "lines": lines,
+        "open_lines": sum(not line["received"] for line in lines),
+        "overdue_lines": sum(line["overdue"] for line in lines),
     }

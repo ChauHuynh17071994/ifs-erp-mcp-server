@@ -206,6 +206,17 @@ def build_server(
         """
         return runner.run("inventory_shortages", site=site, as_of=as_of, limit=limit)
 
+    @tool
+    def get_purchase_order(order_no: str, as_of: str | None = None) -> dict[str, Any]:
+        """Get one purchase order (e.g. PO-00025) with its lines.
+
+        Each line shows planned receipt and arrival date, received=true once it has
+        arrived, and days_late: arrival minus planned date for received lines, as_of
+        (ISO date, default today) minus planned date for open ones. overdue_lines counts
+        open lines already past their planned receipt date.
+        """
+        return runner.run("get_purchase_order", order_no=order_no, as_of=as_of)
+
     @prompt(
         "Overdue purchase order review",
         uses=("list_open_purchase_orders", "supplier_performance", "inventory_shortages"),
