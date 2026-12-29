@@ -5,7 +5,16 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    field_validator,
+    model_validator,
+)
+
+from .paging import decode_cursor
 
 MAX_LIMIT = 200
 
@@ -43,7 +52,26 @@ class _DateRange(_Input):
         return self
 
 
-class SearchCustomerOrdersInput(_DateRange):
+class _Paged(_Input):
+    """Adds ``cursor``; ``offset`` is decoded from it and bound to the other filters."""
+
+    cursor: str | None = Field(default=None, max_length=200)
+    _offset: int = PrivateAttr(default=0)
+
+    def filters(self) -> dict:
+        return self.model_dump(exclude={"cursor", "limit"})
+
+    @model_validator(mode="after")
+    def _decode_cursor(self):
+        self._offset = decode_cursor(self.cursor, self.filters())
+        return self
+
+    @property
+    def offset(self) -> int:
+        return self._offset
+
+
+class SearchCustomerOrdersInput(_DateRange, _Paged):
     customer: str | None = _TEXT
     status: CustomerOrderStatus | None = None
     limit: int = _LIMIT
@@ -59,7 +87,7 @@ class InventoryLevelInput(_Input):
         return v.upper() if isinstance(v, str) else v
 
 
-class OpenPurchaseOrdersInput(_Input):
+class OpenPurchaseOrdersInput(_Paged):
     supplier: str | None = _TEXT
     overdue_only: bool = False
     as_of: str | None = None

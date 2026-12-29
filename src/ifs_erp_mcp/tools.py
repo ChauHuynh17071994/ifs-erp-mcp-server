@@ -19,6 +19,7 @@ from .models import (
     SearchCustomerOrdersInput,
     SupplierPerformanceInput,
 )
+from .paging import page
 
 DEFAULT_LIMIT = 50
 
@@ -31,10 +32,19 @@ def search_customer_orders(
     date_from: str | None = None,
     date_to: str | None = None,
     limit: int = DEFAULT_LIMIT,
+    cursor: str | None = None,
 ) -> dict[str, Any]:
-    """Find customer orders filtered by customer (id or name), status and entry-date range."""
+    """Find customer orders filtered by customer (id or name), status and entry-date range.
+
+    When more orders match than ``limit``, ``next_cursor`` fetches the next page.
+    """
     args = SearchCustomerOrdersInput(
-        customer=customer, status=status, date_from=date_from, date_to=date_to, limit=limit
+        customer=customer,
+        status=status,
+        date_from=date_from,
+        date_to=date_to,
+        limit=limit,
+        cursor=cursor,
     )
     customer, status, limit = args.customer, args.status, args.limit
     date_from, date_to = args.date_from, args.date_to
@@ -64,11 +74,16 @@ def search_customer_orders(
         {clause}
         GROUP BY co.order_no
         ORDER BY co.date_entered DESC, co.order_no
-        LIMIT ?
+        LIMIT ? OFFSET ?
     """
-    rows = db.query(sql, [*params, limit + 1])
-    truncated = len(rows) > limit
-    return {"orders": rows[:limit], "count": min(len(rows), limit), "truncated": truncated}
+    rows = db.query(sql, [*params, limit + 1, args.offset])
+    rows, truncated, next_cursor = page(rows, args.offset, limit, args.filters())
+    return {
+        "orders": rows,
+        "count": len(rows),
+        "truncated": truncated,
+        "next_cursor": next_cursor,
+    }
 
 
 def get_inventory_level(
@@ -118,10 +133,14 @@ def list_open_purchase_orders(
     overdue_only: bool = False,
     as_of: str | None = None,
     limit: int = DEFAULT_LIMIT,
+    cursor: str | None = None,
 ) -> dict[str, Any]:
-    """Purchase order lines not yet received. Overdue = planned receipt date before ``as_of``."""
+    """Purchase order lines not yet received. Overdue = planned receipt date before ``as_of``.
+
+    When more lines match than ``limit``, ``next_cursor`` fetches the next page.
+    """
     args = OpenPurchaseOrdersInput(
-        supplier=supplier, overdue_only=overdue_only, as_of=as_of, limit=limit
+        supplier=supplier, overdue_only=overdue_only, as_of=as_of, limit=limit, cursor=cursor
     )
     supplier, overdue_only, as_of, limit = args.supplier, args.overdue_only, args.as_of, args.limit
     ref = _as_of(as_of)
@@ -144,17 +163,22 @@ def list_open_purchase_orders(
         JOIN purchase_order_line l ON l.order_no = po.order_no
         JOIN supplier_info si ON si.supplier_id = po.supplier_id
         WHERE {" AND ".join(where)}
-        ORDER BY l.planned_receipt_date, po.order_no
-        LIMIT ?
+        ORDER BY l.planned_receipt_date, po.order_no, l.line_no
+        LIMIT ? OFFSET ?
         """,
-        [*params, limit + 1],
+        [*params, limit + 1, args.offset],
     )
     for r in rows:
         r["overdue"] = r["days_overdue"] > 0
         r["days_overdue"] = max(r["days_overdue"], 0)
-    truncated = len(rows) > limit
-    rows = rows[:limit]
-    return {"as_of": ref, "lines": rows, "count": len(rows), "truncated": truncated}
+    rows, truncated, next_cursor = page(rows, args.offset, limit, args.filters())
+    return {
+        "as_of": ref,
+        "lines": rows,
+        "count": len(rows),
+        "truncated": truncated,
+        "next_cursor": next_cursor,
+    }
 
 
 def supplier_performance(

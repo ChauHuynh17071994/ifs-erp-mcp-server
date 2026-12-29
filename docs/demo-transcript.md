@@ -103,7 +103,8 @@ over an MCP client session (lists trimmed to the first rows).
     "... 2 more"
   ],
   "count": 5,
-  "truncated": false
+  "truncated": false,
+  "next_cursor": null
 }
 ```
 

@@ -49,4 +49,5 @@ def test_unknown_customer_returns_empty(db):
         "orders": [],
         "count": 0,
         "truncated": False,
+        "next_cursor": None,
     }

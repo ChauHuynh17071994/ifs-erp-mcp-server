@@ -109,12 +109,15 @@ def build_server(
         date_from: str | None = None,
         date_to: str | None = None,
         limit: int = tools.DEFAULT_LIMIT,
+        cursor: str | None = None,
     ) -> dict[str, Any]:
         """Search IFS customer orders.
 
         Filter by customer id or (partial) name, status (Planned, Released, Reserved,
         PartiallyDelivered, Delivered, Invoiced, Cancelled) and entry date range
         (ISO dates, inclusive). Returns order header data with total order value.
+        If next_cursor is set, call again with the same filters and cursor=next_cursor
+        for the next page.
         """
         return runner.run(
             "search_customer_orders",
@@ -123,6 +126,7 @@ def build_server(
             date_from=date_from,
             date_to=date_to,
             limit=limit,
+            cursor=cursor,
         )
 
     @tool
@@ -139,11 +143,14 @@ def build_server(
         overdue_only: bool = False,
         as_of: str | None = None,
         limit: int = tools.DEFAULT_LIMIT,
+        cursor: str | None = None,
     ) -> dict[str, Any]:
         """List purchase order lines that have not been received yet.
 
         Filter by supplier id or (partial) name. With overdue_only=true only lines whose
         planned receipt date is before as_of (ISO date, default today) are returned.
+        If next_cursor is set, call again with the same filters and cursor=next_cursor
+        for the next page.
         """
         return runner.run(
             "list_open_purchase_orders",
@@ -151,6 +158,7 @@ def build_server(
             overdue_only=overdue_only,
             as_of=as_of,
             limit=limit,
+            cursor=cursor,
         )
 
     @tool
