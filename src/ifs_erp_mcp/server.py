@@ -1,4 +1,4 @@
-"""FastMCP server exposing read-only IFS ERP tools over stdio.
+"""FastMCP server exposing read-only IFS ERP tools over stdio or streamable HTTP.
 
 Every tool call goes through :meth:`ToolRunner.run`, which validates input (inside the
 tool), applies output guardrails and writes an audit log entry.
@@ -6,6 +6,7 @@ tool), applies output guardrails and writes an audit log entry.
 
 from __future__ import annotations
 
+import argparse
 import time
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,7 @@ from mcp.types import ToolAnnotations
 from pydantic import ValidationError
 
 from . import guardrails, tools
-from .access import AccessDenied, AccessPolicy
+from .access import ROLE_TOOLS, AccessDenied, AccessPolicy
 from .audit import AuditLog, count_rows
 from .cache import ResultCache
 from .connectors import Connector, create_connector
@@ -278,8 +279,34 @@ def build_server(
     return mcp
 
 
-def main() -> None:
-    build_server().run()
+TRANSPORTS = ("stdio", "streamable-http")
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="ifs-erp-mcp", description="Read-only IFS ERP tools over MCP"
+    )
+    parser.add_argument(
+        "--role", default=None,
+        help=f"tool access role ({', '.join(sorted(ROLE_TOOLS))}); default $IFS_MCP_ROLE or admin",
+    )  # fmt: skip
+    parser.add_argument("--transport", choices=TRANSPORTS, default="stdio")
+    parser.add_argument("--host", default="127.0.0.1", help="bind address for streamable-http")
+    parser.add_argument("--port", type=int, default=8000, help="port for streamable-http")
+    parser.add_argument("--db", type=Path, default=None, help="demo SQLite database path")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    try:
+        mcp = build_server(db_path=args.db, role=args.role)
+    except ValueError as exc:  # unknown role, bad cache TTL or connector
+        raise SystemExit(f"ifs-erp-mcp: {exc}") from exc
+    if args.transport == "streamable-http":
+        mcp.settings.host = args.host
+        mcp.settings.port = args.port
+    mcp.run(transport=args.transport)
 
 
 if __name__ == "__main__":

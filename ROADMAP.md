@@ -68,7 +68,7 @@ A real deployment serves more than one kind of user: a buyer should not see sale
 - [x] OData mapping for `get_purchase_order`
 - [x] Result cache in the runner with a TTL (`IFS_MCP_CACHE_TTL`, off by default); cache hits audited
 - [x] `ifs-erp-mcp-audit`: denied calls and cache hit rate in the summary
-- [ ] Server CLI: `--role`, `--transport stdio|streamable-http`
+- [x] Server CLI: `--role`, `--transport stdio|streamable-http`
 - [ ] Eval scenarios for the purchase order tool and paging; offline baseline stays at 100%
 - [ ] README and schema description for v0.5 with measured numbers
 - [ ] Release 0.5.0: version bump and changelog
