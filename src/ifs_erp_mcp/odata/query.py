@@ -42,6 +42,7 @@ class Query:
     filters: list[str] = field(default_factory=list)
     orderby: list[str] = field(default_factory=list)
     top: int | None = None
+    skip: int | None = None
 
     def where(self, name: str, op: str, value: Any) -> Query:
         if op not in _OPS:
@@ -75,6 +76,8 @@ class Query:
             p["$orderby"] = ",".join(self.orderby)
         if self.top is not None:
             p["$top"] = str(int(self.top))
+        if self.skip:
+            p["$skip"] = str(int(self.skip))
         return p
 
 

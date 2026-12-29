@@ -21,6 +21,7 @@ from ..models import (
     SearchCustomerOrdersInput,
     SupplierPerformanceInput,
 )
+from ..paging import page as paged
 from ..tools import summarise_order, summarise_shortages
 from .client import ODataClient
 from .query import Query, contains_clause, eq, order
@@ -58,6 +59,7 @@ def search_customer_orders(client: ODataClient, **kwargs: Any) -> dict[str, Any]
         ],
         orderby=[order("DateEntered", desc=True), order("OrderNo")],
         top=args.limit + 1,
+        skip=args.offset,
     )  # fmt: skip
     if args.customer:
         q.either(eq("CustomerNo", args.customer), contains_clause("CustomerName", args.customer))
@@ -68,8 +70,7 @@ def search_customer_orders(client: ODataClient, **kwargs: Any) -> dict[str, Any]
     if args.date_to:
         q.where("DateEntered", "le", _d(args.date_to))
     page = _get(client, "customer_order", q, max_rows=args.limit + 1)
-    headers = page.rows[: args.limit]
-    truncated = page.truncated or len(page.rows) > args.limit
+    headers, truncated, next_cursor = paged(page.rows, args.offset, args.limit, args.filters())
 
     values: dict[str, float] = defaultdict(float)
     if headers:
@@ -92,7 +93,12 @@ def search_customer_orders(client: ODataClient, **kwargs: Any) -> dict[str, Any]
         }
         for h in headers
     ]
-    return {"orders": orders, "count": len(orders), "truncated": truncated}
+    return {
+        "orders": orders,
+        "count": len(orders),
+        "truncated": truncated,
+        "next_cursor": next_cursor,
+    }
 
 
 def get_inventory_level(client: ODataClient, **kwargs: Any) -> dict[str, Any]:
@@ -155,8 +161,9 @@ def list_open_purchase_orders(client: ODataClient, **kwargs: Any) -> dict[str, A
     ref = args.as_of or date.today().isoformat()
     q = Query(
         select=_PO_LINE_FIELDS,
-        orderby=[order("PlannedReceiptDate"), order("OrderNo")],
+        orderby=[order("PlannedReceiptDate"), order("OrderNo"), order("LineNo")],
         top=args.limit + 1,
+        skip=args.offset,
     )
     q.where("ArrivalDate", "eq", None)
     q.where("Objstate", "ne", "Closed").where("Objstate", "ne", "Cancelled")
@@ -164,8 +171,9 @@ def list_open_purchase_orders(client: ODataClient, **kwargs: Any) -> dict[str, A
     if args.overdue_only:
         q.where("PlannedReceiptDate", "lt", _d(ref))
     page = _get(client, "purchase_order_line", q, max_rows=args.limit + 1)
+    rows, truncated, next_cursor = paged(page.rows, args.offset, args.limit, args.filters())
     lines = []
-    for r in page.rows[: args.limit]:
+    for r in rows:
         planned = iso_date(r["PlannedReceiptDate"])
         late = max(_days(ref, planned), 0)
         lines.append(
@@ -183,8 +191,13 @@ def list_open_purchase_orders(client: ODataClient, **kwargs: Any) -> dict[str, A
                 "overdue": late > 0,
             }
         )
-    truncated = page.truncated or len(page.rows) > args.limit
-    return {"as_of": ref, "lines": lines, "count": len(lines), "truncated": truncated}
+    return {
+        "as_of": ref,
+        "lines": lines,
+        "count": len(lines),
+        "truncated": truncated,
+        "next_cursor": next_cursor,
+    }
 
 
 def supplier_performance(client: ODataClient, **kwargs: Any) -> dict[str, Any]:
